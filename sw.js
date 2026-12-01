@@ -1,5 +1,5 @@
 const scope = self.registration.scope;
-const cacheName = 'forge-offline-62be814a80c7:' + scope;
+const cacheName = 'forge-offline-93c874c0fe01:' + scope;
 const shell = new URL('index.html', scope).href;
 const assets = [shell, ...['manifest.webmanifest', 'forge-icon.png', 'forge-icon-512.png', 'forge-fb.js', 'privacidade.html', 'termos.html'].map(path => new URL(path, scope).href)];
 
