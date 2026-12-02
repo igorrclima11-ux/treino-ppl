@@ -431,7 +431,18 @@ body:not(.theme-light) :is(.page,.modal-sh) [style*="color:#333"]{color:var(--te
   <div id="proto-date-label" style="font-size:10px;color:#555;letter-spacing:1.5px;margin-bottom:14px"></div>
 
   <!-- Today checklist -->
+  <p id="routine-reminder-status" class="personal-status" role="status" hidden></p>
   <div id="proto-today"></div>
+  <details class="cfg-sec" style="padding:12px;margin-top:12px">
+    <summary>Lembretes</summary>
+    <p class="personal-status">Os lembretes funcionam enquanto o FORGE estiver aberto e visível.</p>
+    <button class="xbtn" id="btn-routine-notification" type="button">Permitir notificações do navegador</button>
+    <p id="routine-notification-permission" class="personal-status" role="status"></p>
+  </details>
+  <details class="cfg-sec" style="padding:12px;margin-top:12px">
+    <summary>Gerenciar itens</summary>
+    <div id="proto-manage-list"></div>
+  </details>
 
   <!-- Cycles section -->
   <div style="display:flex;justify-content:space-between;align-items:center;margin-top:18px;margin-bottom:10px">
@@ -721,10 +732,6 @@ body:not(.theme-light) :is(.page,.modal-sh) [style*="color:#333"]{color:var(--te
       <div class="slabel">DIAS DA SEMANA</div>
       <div id="pi-days-picker" style="display:flex;gap:6px;flex-wrap:wrap"></div>
     </div>
-    <div id="pi-cycle-wrap" style="display:none;margin-bottom:11px">
-      <div class="slabel">VINCULAR A CICLO</div>
-      <select id="pi-cycle-sel" style="width:100%;background:rgba(0,0,0,0.3);border:1px solid rgba(255,255,255,0.08);border-radius:10px;color:#DDD;font-size:13px;padding:12px 14px;outline:none;font-family:inherit"></select>
-    </div>
     <div style="display:flex;gap:8px;margin-bottom:11px">
       <div style="flex:1">
         <div class="slabel">ESTOQUE ATUAL (opcional)</div>
@@ -735,6 +742,7 @@ body:not(.theme-light) :is(.page,.modal-sh) [style*="color:#333"]{color:var(--te
         <input class="tinp" type="number" id="pi-stock-alert" placeholder="Ex: 5"/>
       </div>
     </div>
+    <button class="xbtn" id="btn-delete-proto-item" type="button" hidden>Excluir item</button>
     <button id="btn-save-proto-item" style="width:100%;margin-top:4px;padding:12px;border-radius:11px;background:var(--accent);color:#000;border:none;font-weight:700;font-size:11px;letter-spacing:2px;cursor:pointer;font-family:inherit">SALVAR ITEM</button>
   </div>
 </div>
@@ -5000,62 +5008,35 @@ function handleToggleDoseWithNote(itemId, dateStr, btn, card, isCycleItem, cycle
   if(!item) return;
   var idx = -1;
   for(var fi=0;fi<protoDoses.length;fi++){if(protoDoses[fi].itemId===itemId&&protoDoses[fi].date===dateStr){idx=fi;break;}}
-  var col = cycle ? cycle.color : "#00D68F";
-  if(idx > -1){
-    // Untoggle
-    protoDoses.splice(idx, 1);
-    btn.style.background = "transparent";
-    btn.style.borderColor = "rgba(255,255,255,0.15)";
-    btn.style.color = "#666";
-    if(card&&isCycleItem){card.style.background="rgba(255,255,255,0.03)";card.style.borderColor="rgba(255,255,255,0.06)";}
-    if(card&&!isCycleItem){card.style.opacity="1";card.style.borderColor="rgba(255,255,255,0.06)";}
-  } else {
-    var now2 = new Date();
-    protoDoses.push({id:Date.now(),itemId:itemId,itemName:item.name,dose:item.dose,unit:item.unit,date:dateStr,time:pad(now2.getHours())+":"+pad(now2.getMinutes()),note:note||""});
-    btn.style.background = col+"33";
-    btn.style.borderColor = col;
-    btn.style.color = col;
-    if(card&&isCycleItem){card.style.background=col+"15";card.style.borderColor=col+"44";}
-    if(card&&!isCycleItem){card.style.opacity="0.6";card.style.borderColor="rgba(0,214,143,0.2)";}
-    btn.classList.remove("pulse");
-    void btn.offsetWidth;
-    btn.classList.add("pulse");
+  if(idx>=0){
+    var removed=protoDoses.splice(idx,1)[0];
+    if(Number.isFinite(item.stock)&&removed.stockUsed>0)item.stock+=removed.stockUsed;
+    var completed=protoConcluded.find(function(entry){return entry.status==="auto"&&entry.id===removed.cycleId&&entry.cycle;});
+    if(completed&&!activeItemCycle(itemId)){
+      protoConcluded=protoConcluded.filter(function(entry){return entry!==completed;});
+      protoCycles.push(completed.cycle);
+      item.cycleId=completed.id;
+    }
+  }else{
+    var now2=new Date();
+    var currentCycle=activeItemCycle(itemId);
+    if(currentCycle&&dateStr<currentCycle.start)currentCycle=null;
+    var stockUsed=Number.isFinite(item.stock)?Math.min(1,item.stock):0;
+    if(stockUsed)item.stock-=stockUsed;
+    protoDoses.push({id:Date.now(),itemId:itemId,itemName:item.name,dose:item.dose,unit:item.unit,
+      date:dateStr,time:pad(now2.getHours())+":"+pad(now2.getMinutes()),note:note||"",
+      stockUsed:stockUsed,cycleId:currentCycle?currentCycle.id:null});
+    if(currentCycle&&cycleDoses(currentCycle).length>=currentCycle.total){
+      protoConcluded.push({id:currentCycle.id,name:currentCycle.name,color:currentCycle.color,total:currentCycle.total,
+        doseCount:cycleDoses(currentCycle).length,start:currentCycle.start,concludedDate:today(),status:"auto",cycle:currentCycle});
+      protoCycles=protoCycles.filter(function(entry){return entry.id!==currentCycle.id;});
+      item.cycleId=null;
+    }
   }
   saveProtoData();
-  // Update dashboard proto section
   renderDashProto();
-  renderProtoAdherence();
-  // Auto backup after dose
-  setTimeout(function(){gdAutoBackup();}, 3000);
-  // Reduce stock when dose marked
-  if(item && item.stock!==null && item.stock!==undefined){
-    var doseIdx=-1;
-    for(var si2=0;si2<protoDoses.length;si2++){if(protoDoses[si2].itemId===itemId&&protoDoses[si2].date===dateStr){doseIdx=si2;break;}}
-    // If we just added (not removed), reduce stock
-    if(doseIdx>-1){
-      item.stock=Math.max(0,item.stock-1);
-      saveProtoData();
-    }
-  }
-  // Auto-complete cycle check
-  if(isCycleItem && cycle){
-    var autoDoseCount=0;
-    for(var ac=0;ac<protoDoses.length;ac++){if(protoDoses[ac].itemId===itemId)autoDoseCount++;}
-    if(autoDoseCount>=cycle.total){
-      // Auto-conclude
-      var concluded={id:cycle.id,name:cycle.name,color:cycle.color,total:cycle.total,doseCount:autoDoseCount,start:cycle.start,concludedDate:today(),status:"auto"};
-      protoConcluded.push(concluded);
-      protoCycles=protoCycles.filter(function(c){return c.id!==cycle.id;});
-      for(var ap=0;ap<protoItems.length;ap++){if(protoItems[ap].cycleId===cycle.id)protoItems[ap].cycleId=null;}
-      sls("forge_concluded",protoConcluded);
-      saveProtoData();
-      renderProtoConcluded();
-    }
-  }
-  renderProtoCycles();
-  renderProtoHistory();
-  renderProtoConcluded();
-  if(!isCycleItem) renderProtoToday();
+  renderProto();
+  if(gdConnected)setTimeout(gdAutoBackup,2000);
 }
 
 // Wire PROTOCOLO buttons
@@ -5064,7 +5045,7 @@ document.getElementById("btn-confirm-conclude").onclick = function(){
   if(pendingCycleConclude){
     var cyc=null;for(var i=0;i<protoCycles.length;i++){if(protoCycles[i].id===pendingCycleConclude){cyc=protoCycles[i];break;}}
     if(cyc){
-      var dc=0;for(var d=0;d<protoDoses.length;d++){if(cyc.itemId&&protoDoses[d].itemId===cyc.itemId)dc++;}
+      var dc=cycleDoses(cyc).length;
       protoConcluded.push({id:cyc.id,name:cyc.name,color:cyc.color,total:cyc.total,doseCount:dc,start:cyc.start,concludedDate:today(),status:"manual"});
       protoCycles=protoCycles.filter(function(c){return c.id!==pendingCycleConclude;});
       for(var pi=0;pi<protoItems.length;pi++){if(protoItems[pi].cycleId===pendingCycleConclude)protoItems[pi].cycleId=null;}
@@ -5074,7 +5055,7 @@ document.getElementById("btn-confirm-conclude").onclick = function(){
     pendingCycleConclude=null;
   }
   document.getElementById("proto-conclude-modal").className="conf-bg";
-  renderProtoCycles();renderProtoConcluded();
+  renderProto();
 };
 document.getElementById("btn-cancel-cycle-del").onclick = function(){pendingCycleDelete=null;document.getElementById("proto-conf-modal").className="conf-bg";};
 document.getElementById("btn-confirm-cycle-del").onclick = function(){
@@ -5094,6 +5075,14 @@ document.getElementById("btn-new-proto-item").onclick = function(){openProtoItem
 document.getElementById("btn-new-cycle").onclick = openCycleModal;
 document.getElementById("btn-close-proto-item").onclick = closeProtoItemModal;
 document.getElementById("btn-save-proto-item").onclick = saveProtoItem;
+document.getElementById("btn-delete-proto-item").onclick = function(){
+  var item=protoItems.find(function(entry){return entry.id===editProtoId;});
+  if(!item)return;
+  if(activeItemCycle(item.id)){alert("Conclua ou encerre o ciclo ativo antes de excluir o item.");return;}
+  if(!confirm("Excluir este item da rotina? Os registros anteriores ficarão no histórico."))return;
+  protoItems=protoItems.filter(function(entry){return entry.id!==item.id;});
+  saveProtoData();closeProtoItemModal();renderProto();renderDashProto();
+};
 document.getElementById("btn-close-cycle").onclick = closeCycleModal;
 document.getElementById("btn-save-cycle").onclick = saveCycle;
 document.getElementById("proto-item-modal").onclick = function(e){if(e.target===this)closeProtoItemModal();};
@@ -5122,7 +5111,7 @@ document.getElementById("nav-proto").onclick = function(){setPage("proto");};
 (function(){var b=document.getElementById("btn-water-undo");if(b)b.onclick=undoWater;})();
 (function(){var b=document.getElementById("btn-water-cfg");if(b)b.onclick=function(){var inp=document.getElementById("water-goal-inp");if(inp)inp.value=String(waterGoal);document.getElementById("water-cfg-modal").className="conf-bg show";};})();
 (function(){var b=document.getElementById("btn-cancel-water-cfg");if(b)b.onclick=function(){document.getElementById("water-cfg-modal").className="conf-bg";};})();
-(function(){var b=document.getElementById("btn-save-water-cfg");if(b)b.onclick=function(){var inp=document.getElementById("water-goal-inp");var g=inp?parseInt(inp.value)||3000:3000;waterGoal=g;sls("forge_water_goal",waterGoal);document.getElementById("water-cfg-modal").className="conf-bg";renderWater();renderWaterMiniChart();};})();
+(function(){var b=document.getElementById("btn-save-water-cfg");if(b)b.onclick=function(){var inp=document.getElementById("water-goal-inp");var g=Number(inp?.value);if(!Number.isInteger(g)||g<1){alert("Informe uma meta inteira maior que zero.");return;}waterGoal=g;sls("forge_water_goal",waterGoal);fsScheduleSave();document.getElementById("water-cfg-modal").className="conf-bg";renderWater();renderWaterMiniChart();};})();
 (function(){var b=document.getElementById("btn-close-cycle-hist");if(b)b.onclick=function(){document.getElementById("cycle-hist-modal").className="modal-bg";};})();
 (function(){var b=document.getElementById("cycle-hist-modal");if(b)b.onclick=function(e){if(e.target===this)this.className="modal-bg";};})();
 (function(){var b=document.getElementById("btn-add-antro");if(b)b.onclick=function(){openAntroModal(null);};})();
@@ -5152,7 +5141,6 @@ var meals = gls("forge_meals", [{id:"m1",name:"Cafe da manha",desc:""},{id:"m2",
 var mealChecks = gls("forge_meal_checks", {}); // {date: {mealId: {done, note}}}
 var waterLog = gls("forge_water", {}); // {date: ml}
 var waterGoal = gls("forge_water_goal", 3000);
-var lastWaterAdd = 0; // tracks last addition for accurate undo
 var waterHistory = gls("forge_water_hist", []); // [{date, ml}]
 var editMealId = null;
 var antroLog = gls("forge_antro", []); // [{id, date, fields:{peso, cintura, ...}, custom:[{name,val}]}]
@@ -5481,10 +5469,41 @@ var DAYS_FULL = ["Dom","Seg","Ter","Qua","Qui","Sex","Sab"];
 var TIMES = ["manha","tarde","noite"];
 var TIME_LABELS = ["Manha","Tarde","Noite"];
 
+function validCalendarDate(value){
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(value))return false;
+  var checked=pLD(value);
+  return checked.getFullYear()+"-"+pad(checked.getMonth()+1)+"-"+pad(checked.getDate())===value;
+}
+
+function cycleDoses(cycle){
+  return protoDoses.filter(function(dose){
+    return dose.itemId===cycle.itemId&&dose.date>=cycle.start&&
+      (dose.cycleId===cycle.id||(!cycle.trackEntries&&!Object.hasOwn(dose,"cycleId")));
+  });
+}
+
+function activeItemCycle(itemId){
+  return protoCycles.find(function(cycle){return cycle.itemId===itemId;});
+}
+
+function routineDue(item,date,days){
+  var dow=pLD(date).getDay();
+  var cycle=activeItemCycle(item.id);
+  if(cycle&&date<cycle.start)return false;
+  if(item.freq==="diario")return true;
+  if(item.freq==="semanal")return (item.days||[]).includes(dow);
+  if(item.freq!=="intervalo"||!item.interval)return false;
+  var last=(days||(cycle?cycleDoses(cycle):protoDoses.filter(function(dose){return dose.itemId===item.id;})).map(function(dose){return dose.date;}))
+    .reduce(function(latest,day){return day<date&&day>latest?day:latest;},"");
+  return !last||aD(last,item.interval)<=date;
+}
+
 function saveProtoData(){
   sls("forge_items", protoItems);
   sls("forge_cycles", protoCycles);
   sls("forge_doses", protoDoses);
+  sls("forge_concluded", protoConcluded);
+  fsScheduleSave();
 }
 
 // -- RENDER TODAY --------------------------------------------------------------
@@ -5497,19 +5516,8 @@ function renderProtoToday(){
   var todayStr = today();
   if(lbl) lbl.textContent = DAYS_FULL[dow].toUpperCase() + ", " + fmtD(todayStr);
 
-  // Filter items for today
-  var todayItems = protoItems.filter(function(it){
-    if(it.freq === "diario") return true;
-    if(it.freq === "semanal" && it.days && it.days.indexOf(dow) > -1) return true;
-    if(it.freq === "intervalo" && it.interval){
-      // Show if today is an application day based on last dose + interval
-      var lastD = null;
-      for(var li=0;li<protoDoses.length;li++){if(protoDoses[li].itemId===it.id&&(!lastD||protoDoses[li].date>lastD))lastD=protoDoses[li].date;}
-      if(!lastD) return true; // never taken - show today
-      var daysSinceLast = Math.floor((pLD(todayStr) - pLD(lastD))/(1000*60*60*24));
-      return daysSinceLast >= it.interval;
-    }
-    return false;
+  var todayItems=protoItems.filter(function(item){
+    return routineDue(item,todayStr)||protoDoses.some(function(dose){return dose.itemId===item.id&&dose.date===todayStr;});
   });
 
   el.innerHTML = "";
@@ -5552,7 +5560,9 @@ function buildProtoItemCard(item, dateStr){
   var eKey = "edit_" + item.id;
   var btn = document.createElement("button");
   btn.style.cssText = "width:44px;height:44px;border-radius:50%;border:2px solid " + (taken?"#00D68F":"rgba(255,255,255,0.15)") + ";background:" + (taken?"rgba(0,214,143,0.15)":"transparent") + ";color:" + (taken?"#00D68F":"#555") + ";font-size:18px;font-weight:700;cursor:pointer;flex-shrink:0;transition:all 0.2s";
-  btn.textContent = "V";
+  btn.textContent = "✓";
+  btn.setAttribute("aria-label",taken?"Desfazer registro de "+item.name:"Registrar "+item.name);
+  btn.setAttribute("aria-pressed",String(taken));
   btn.setAttribute("onclick", "protoClick('" + dKey + "')");
 
   var info = document.createElement("div");
@@ -5564,7 +5574,7 @@ function buildProtoItemCard(item, dateStr){
   ds.style.cssText = "font-size:11px;color:#555;margin-top:2px";
   ds.textContent = item.dose + " " + item.unit;
   if(cycle){
-    var dc2=0;for(var dci=0;dci<protoDoses.length;dci++){if(protoDoses[dci].itemId===item.id)dc2++;}
+    var dc2=cycleDoses(cycle).length;
     var pct2=Math.min(100,cycle.total>0?Math.round((dc2/cycle.total)*100):0);
     ds.textContent += "  |  " + dc2 + "/" + cycle.total + " aplicacoes (" + pct2 + "%)";
     ds.style.color = cycle.color;
@@ -5688,22 +5698,9 @@ function renderDashProto(){
   var now = new Date();
   var dow = now.getDay();
   var todayStr = today();
-  // Filter items for today
-  if(!protoItems||!protoItems.length){return;}
-  if(!protoDoses) return;
-  var todayItems = [];
-  for(var pii=0;pii<protoItems.length;pii++){
-    var it=protoItems[pii];
-    if(it.freq==="diario"){todayItems.push(it);continue;}
-    if(it.freq==="semanal"&&it.days&&it.days.indexOf(dow)>-1){todayItems.push(it);continue;}
-    if(it.freq==="intervalo"&&it.interval){
-      var lastD=null;
-      for(var li=0;li<protoDoses.length;li++){if(protoDoses[li].itemId===it.id&&(!lastD||protoDoses[li].date>lastD))lastD=protoDoses[li].date;}
-      if(!lastD){todayItems.push(it);continue;}
-      var daysSince=Math.floor((pLD(todayStr)-pLD(lastD))/(1000*60*60*24));
-      if(daysSince>=it.interval)todayItems.push(it);
-    }
-  }
+  var todayItems=protoItems.filter(function(item){
+    return routineDue(item,todayStr)||protoDoses.some(function(dose){return dose.itemId===item.id&&dose.date===todayStr;});
+  });
   if(!todayItems.length) return;
   var wrap = document.createElement("div");
   wrap.style.cssText = "background:linear-gradient(145deg,var(--bg2),var(--bg3));border:1px solid rgba(255,255,255,0.06);border-radius:14px;overflow:hidden";
@@ -6079,26 +6076,34 @@ function openAntroModal(antroId){
 }
 
 function saveAntro(){
-  // Save body profile if filled
-  var hInp = document.getElementById("antro-height");
-  if(hInp && hInp.value){bodyProfile.height = parseFloat(hInp.value)||null;}
-  sls("forge_profile", bodyProfile);
+  var hInp=document.getElementById("antro-height");
   var dDay=document.getElementById("antro-day");
   var dMon=document.getElementById("antro-month");
   var dYr=document.getElementById("antro-year");
   if(!dDay||!dMon||!dYr||!dDay.value||!dMon.value||!dYr.value){alert("Preencha a data.");return;}
   var dateStr = dYr.value+"-"+pad(parseInt(dMon.value))+"-"+pad(parseInt(dDay.value));
+  if(!validCalendarDate(dateStr)||dateStr>today()){alert("Informe uma data válida até hoje.");return;}
+  if(hInp?.value&&(!Number.isFinite(Number(hInp.value))||Number(hInp.value)<=0)){alert("A altura deve ser maior que zero.");return;}
   var fields = {};
   var hasValue = false;
   for(var i=0;i<ANTRO_FIELDS.length;i++){
     var inp = document.getElementById("antro-f-"+ANTRO_FIELDS[i].key);
-    if(inp && inp.value!==""){fields[ANTRO_FIELDS[i].key]=parseFloat(inp.value)||0;hasValue=true;}
+    if(inp && inp.value!==""){
+      var value=Number(inp.value);
+      if(!Number.isFinite(value)||value<=0){alert("As medidas devem ser maiores que zero.");return;}
+      fields[ANTRO_FIELDS[i].key]=value;hasValue=true;
+    }
   }
   var customClean = [];
   for(var c=0;c<antroCustomFields.length;c++){
-    if(antroCustomFields[c].name && antroCustomFields[c].val){customClean.push({name:antroCustomFields[c].name,val:parseFloat(antroCustomFields[c].val)||0});hasValue=true;}
+    var field=antroCustomFields[c], name=(field.name||"").trim();
+    if(!name&&!field.val)continue;
+    var value=Number(field.val);
+    if(!name||!Number.isFinite(value)||value<=0){alert("Preencha o nome e uma medida maior que zero.");return;}
+    customClean.push({name:name,val:value});hasValue=true;
   }
   if(!hasValue){alert("Preencha pelo menos uma medida.");return;}
+  if(hInp?.value){bodyProfile.height=Number(hInp.value);sls("forge_profile",bodyProfile);}
   if(editAntroId){
     for(var e=0;e<antroLog.length;e++){if(antroLog[e].id===editAntroId){antroLog[e].date=dateStr;antroLog[e].fields=fields;antroLog[e].custom=customClean;break;}}
   } else {
@@ -6122,9 +6127,14 @@ function deleteAntro(){
 
 function renderWater(){
   var today2 = today();
+  if(!Number.isFinite(waterGoal)||waterGoal<=0)waterGoal=3000;
   var current = waterLog[today2] || 0;
   var disp = document.getElementById("water-display");
   var bar = document.getElementById("water-bar");
+  var undo=document.getElementById("btn-water-undo");
+  if(undo)undo.disabled=!waterHistory.some(function(entry){
+    return entry.date===today2&&entry.lastAddition>0&&entry.lastAddition<=current;
+  });
   if(disp){
     var pct = Math.min(100, Math.round((current/waterGoal)*100));
     disp.innerHTML = "<div style='font-size:28px;font-weight:800;color:#3B82F6'>"+current+"<span style='font-size:14px;color:#555'>ml</span></div><div style='font-size:10px;color:#555;margin-top:2px'>Meta: "+waterGoal+"ml &bull; "+pct+"%</div>";
@@ -6139,9 +6149,9 @@ function renderWater(){
 function addWater(ml){
   var today2 = today();
   waterLog[today2] = (waterLog[today2]||0) + ml;
-  lastWaterAdd = ml;
+
   sls("forge_water", waterLog);
-  syncWaterHistory();
+  syncWaterHistory(ml);
   renderWater();
   renderWaterMiniChart();
   setTimeout(function(){gdAutoBackup();}, 2000);
@@ -6151,23 +6161,23 @@ function undoWater(){
   var today2 = today();
   var current = waterLog[today2] || 0;
   if(current<=0) return;
-  // Undo exactly the last added amount (fallback 250 if unknown)
-  var amt = lastWaterAdd>0 ? lastWaterAdd : 250;
-  waterLog[today2] = Math.max(0, current - amt);
-  lastWaterAdd = 0;
-  sls("forge_water", waterLog);
-  syncWaterHistory();
+  var entry=waterHistory.find(function(item){return item.date===today2;});
+  var last=entry?.lastAddition;
+  if(!Number.isFinite(last)||last<=0||last>current)return;
+  waterLog[today2]=current-last;
+  sls("forge_water",waterLog);
+  syncWaterHistory(null);
   renderWater();
   renderWaterMiniChart();
+  fsScheduleSave();
 }
 
-function syncWaterHistory(){
-  var today2 = today();
-  var ml = waterLog[today2]||0;
-  var found = false;
-  for(var i=0;i<waterHistory.length;i++){if(waterHistory[i].date===today2){waterHistory[i].ml=ml;found=true;break;}}
-  if(!found) waterHistory.push({date:today2,ml:ml});
-  sls("forge_water_hist", waterHistory);
+function syncWaterHistory(lastAddition){
+  var date=today(), entry=waterHistory.find(function(item){return item.date===date;});
+  if(!entry){entry={date:date};waterHistory.push(entry);}
+  entry.ml=waterLog[date]||0;
+  entry.lastAddition=lastAddition;
+  sls("forge_water_hist",waterHistory);
 }
 
 function renderWaterMiniChart(){
@@ -6221,7 +6231,9 @@ function renderMeals(){
     hdr.style.cssText = "display:flex;align-items:center;gap:12px;margin-bottom:8px";
     var btn = document.createElement("button");
     btn.style.cssText = "width:40px;height:40px;border-radius:50%;border:2px solid "+(check.done?"#00D68F":"rgba(255,255,255,0.15)")+";background:"+(check.done?"rgba(0,214,143,0.15)":"transparent")+";color:"+(check.done?"#00D68F":"#555")+";font-size:16px;font-weight:700;cursor:pointer;flex-shrink:0;transition:all 0.2s";
-    btn.textContent = "V";
+    btn.textContent = "✓";
+    btn.setAttribute("aria-label",check.done?"Desmarcar "+meal.name:"Marcar "+meal.name);
+    btn.setAttribute("aria-pressed",String(check.done));
     (function(mid){btn.onclick=function(){toggleMeal(mid);};})(meal.id);
     var info = document.createElement("div");
     info.style.flex = "1";
@@ -6403,13 +6415,19 @@ function confirmDoseNote(){
   var dMon2 = document.getElementById("dose-note-month");
   var dYr2 = document.getElementById("dose-note-year");
   var chosenDate = pendingDoseNote.dateStr;
-  if(dDay2 && dMon2 && dYr2 && dDay2.value && dMon2.value && dYr2.value){
+  if(dDay2 && dMon2 && dYr2){
+    if([dDay2,dMon2,dYr2].some(function(input){return !input.value||!input.checkValidity();})){alert("Preencha a data completa com valores válidos.");return;}
     var dd2 = pad(parseInt(dDay2.value)||1);
     var mm2 = pad(parseInt(dMon2.value)||1);
     var yy2 = dYr2.value || String(new Date().getFullYear());
     chosenDate = yy2 + "-" + mm2 + "-" + dd2;
   }
+  if(!validCalendarDate(chosenDate)||chosenDate>today()){alert("Escolha uma data válida até hoje.");return;}
   var p = pendingDoseNote;
+  if(protoDoses.some(function(dose){return dose.itemId===p.itemId&&dose.date===chosenDate;})){
+    alert("Já existe um registro para esta data. Nenhum lançamento foi alterado.");
+    return;
+  }
   // Update dateStr with chosen date
   p.dateStr = chosenDate;
   closeDoseNoteModal();
@@ -6425,13 +6443,7 @@ function openCycleHistory(cycle){
   // Find the item for this cycle
   var item = null;
   if(cycle.itemId){for(var i=0;i<protoItems.length;i++){if(protoItems[i].id===cycle.itemId){item=protoItems[i];break;}}}
-  // Gather all doses for this cycle's item
-  var doses = [];
-  if(item){
-    for(var d=0;d<protoDoses.length;d++){
-      if(protoDoses[d].itemId===item.id) doses.push(protoDoses[d]);
-    }
-  }
+  var doses=cycleDoses(cycle);
   // Sort most recent first
   doses.sort(function(a,b){
     if(a.date!==b.date) return a.date<b.date?1:-1;
@@ -6439,6 +6451,7 @@ function openCycleHistory(cycle){
   });
   if(subEl) subEl.textContent = (item?item.name+" "+item.dose+" "+item.unit:"") + " - " + doses.length + " aplicacoes";
   listEl.innerHTML = "";
+  document.getElementById("cycle-hist-modal").className="modal-bg show";
   if(!doses.length){
     listEl.innerHTML = "<div class='empty-state' style='padding:24px'><div class='es-icon' style='font-size:32px'>&#128138;</div><div class='es-title' style='font-size:13px'>Nenhuma aplicacao</div><div class='es-sub'>As aplicacoes marcadas aparecerao aqui.</div></div>";
     return;
@@ -6450,7 +6463,7 @@ function openCycleHistory(cycle){
     var top = document.createElement("div");
     top.style.cssText = "display:flex;justify-content:space-between;align-items:center";
     var appNum = doses.length - i;
-    top.innerHTML = "<div style='display:flex;align-items:center;gap:8px'><span style='font-size:10px;font-weight:800;color:"+cycle.color+";background:"+cycle.color+"18;border-radius:5px;padding:2px 7px'>#"+appNum+"</span><span style='font-size:12px;font-weight:700;color:#CCC'>"+fmtD(ds.date)+"</span></div><span style='font-size:10px;color:#555'>"+(ds.time||"")+"</span>";
+    top.innerHTML = "<div style='display:flex;align-items:center;gap:8px'><span style='font-size:10px;font-weight:800;color:"+cycle.color+";background:"+cycle.color+"18;border-radius:5px;padding:2px 7px'>#"+appNum+"</span><span style='font-size:12px;font-weight:700;color:#CCC'>"+fmtD(ds.date)+"</span></div><span style='font-size:10px;color:#555'>"+esc(ds.time||"")+"</span>";
     card.appendChild(top);
     if(ds.note){
       var note = document.createElement("div");
@@ -6463,18 +6476,13 @@ function openCycleHistory(cycle){
   document.getElementById("cycle-hist-modal").className = "modal-bg show";
 }
 
-function getNextAppDate(cycle, item){
-  var lastDate = null;
-  for(var i=0;i<protoDoses.length;i++){
-    if(protoDoses[i].itemId===item.id){
-      if(!lastDate||protoDoses[i].date>lastDate) lastDate=protoDoses[i].date;
-    }
+function getNextAppDate(cycle,item){
+  var latest=cycleDoses(cycle).reduce(function(best,dose){return dose.date>best?dose.date:best;},"");
+  var next=latest?aD(latest,item.freq==="intervalo"?(item.interval||1):1):cycle.start;
+  if(item.freq==="semanal"&&item.days?.length){
+    for(var i=0;i<7&&!item.days.includes(pLD(next).getDay());i++)next=aD(next,1);
   }
-  var baseDate = lastDate ? lastDate : cycle.start;
-  var d = pLD(baseDate);
-  var interval = item.freq==="intervalo" ? (item.interval||30) : 7;
-  d.setDate(d.getDate()+interval);
-  return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());
+  return next;
 }
 
 function renderProtoCycles(){
@@ -6491,15 +6499,9 @@ function renderProtoCycles(){
     if(cycle.itemId){
       for(var ii=0;ii<protoItems.length;ii++){if(protoItems[ii].id===cycle.itemId){item=protoItems[ii];break;}}
     }
-    // Count doses
-    var doseCount = 0;
-    var lastDoseDate = null;
-    for(var di=0;di<protoDoses.length;di++){
-      if(item&&protoDoses[di].itemId===item.id){
-        doseCount++;
-        if(!lastDoseDate||protoDoses[di].date>lastDoseDate) lastDoseDate=protoDoses[di].date;
-      }
-    }
+    var entries=cycleDoses(cycle);
+    var doseCount=entries.length;
+    var lastDoseDate=entries.reduce(function(last,dose){return dose.date>last?dose.date:last;},"");
     var pct = Math.min(100, cycle.total>0 ? Math.round((doseCount/cycle.total)*100) : 0);
     var remaining = Math.max(0, cycle.total - doseCount);
     var done = doseCount >= cycle.total;
@@ -6514,7 +6516,7 @@ function renderProtoCycles(){
     hdr.style.cssText = "display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:4px";
     var left = document.createElement("div");
     var dayLabel = item && item.days && item.days.length > 0 ? " &bull; " + DAYS_FULL[item.days[0]] + "s" : "";
-    left.innerHTML = "<div style='font-size:15px;font-weight:800;color:"+cycle.color+"'>"+cycle.name+(done?" V":"")+"</div><div style='font-size:10px;color:#555;margin-top:2px'>Inicio: "+fmtD(cycle.start)+dayLabel+"</div>";
+    left.innerHTML = "<div style='font-size:15px;font-weight:800;color:"+cycle.color+"'>"+esc(cycle.name)+(done?" V":"")+"</div><div style='font-size:10px;color:#555;margin-top:2px'>Inicio: "+fmtD(cycle.start)+dayLabel+"</div>";
     var right = document.createElement("div");
     right.style.textAlign = "right";
     right.innerHTML = "<div style='font-size:22px;font-weight:800;color:"+cycle.color+"'>"+doseCount+"<span style='font-size:11px;color:#555'>/"+cycle.total+"</span></div><div style='font-size:9px;color:#555'>"+(done?"COMPLETO":remaining+" restantes")+"</div>";
@@ -6625,7 +6627,7 @@ function renderProtoHistory(){
     row.style.cssText = "background:rgba(0,0,0,0.2);border-radius:10px;margin-bottom:4px;border:1px solid rgba(255,255,255,0.04);overflow:hidden";
     var rowTop = document.createElement("div");
     rowTop.style.cssText = "display:flex;justify-content:space-between;align-items:center;padding:8px 12px";
-    rowTop.innerHTML = "<span style='font-size:11px;color:#CCC;font-weight:600'>" + d.itemName + "</span><div style='display:flex;align-items:center;gap:10px'><span style='font-size:11px;color:var(--accent);font-weight:700'>" + d.dose + " " + d.unit + "</span><span style='font-size:9px;color:#444'>" + (d.time||"") + "</span></div>";
+    rowTop.innerHTML = "<span style='font-size:11px;color:#CCC;font-weight:600'>" + esc(d.itemName) + "</span><div style='display:flex;align-items:center;gap:10px'><span style='font-size:11px;color:var(--accent);font-weight:700'>" + esc(d.dose) + " " + esc(d.unit) + "</span><span style='font-size:9px;color:#444'>" + esc(d.time||"") + "</span></div>";
     row.appendChild(rowTop);
     if(d.note){var noteDiv=document.createElement("div");noteDiv.style.cssText="padding:4px 12px 8px;font-size:10px;color:#555;font-style:italic;border-top:1px solid rgba(255,255,255,0.03)";noteDiv.textContent='"'+d.note+'"';row.appendChild(noteDiv);}
     el.appendChild(row);
@@ -6642,23 +6644,19 @@ function openProtoItemModal(id){
   document.getElementById("pi-name").value = item ? item.name : "";
   document.getElementById("pi-dose").value = item ? item.dose : "";
   var unitSel = document.getElementById("pi-unit");
-  if(item && unitSel){for(var i=0;i<unitSel.options.length;i++){if(unitSel.options[i].value===item.unit)unitSel.selectedIndex=i;}}
+  unitSel.value=item?.unit||"g";
+  document.getElementById("btn-delete-proto-item").hidden=!item;
   if(item){
     piFreq=item.freq||"diario";
     piDays=item.days?item.days.slice():[];
     piTime=item.time||"manha";
-    var iInp=document.getElementById("pi-interval");
-    if(iInp)iInp.value=item.interval?String(item.interval):"15";
-    var nhI=document.getElementById("pi-notif-h");
-    var nmI=document.getElementById("pi-notif-m");
-    if(nhI)nhI.value=item.notifH!==null&&item.notifH!==undefined?String(item.notifH):"";
-    if(nmI)nmI.value=item.notifM!==null&&item.notifM!==undefined?String(item.notifM):"00";
-    var sI=document.getElementById("pi-stock");
-    var saI=document.getElementById("pi-stock-alert");
-    if(sI)sI.value=item.stock!==null&&item.stock!==undefined?String(item.stock):"";
-    if(saI)saI.value=item.stockAlert!==null&&item.stockAlert!==undefined?String(item.stockAlert):"";
   }
-  renderPiTimePicker();renderPiFreqPicker();renderPiDaysPicker();renderPiCycleSel(item?item.cycleId:null);
+  document.getElementById("pi-interval").value=item?.interval??"";
+  document.getElementById("pi-notif-h").value=item?.notifH??"";
+  document.getElementById("pi-notif-m").value=item?.notifH!=null?(item.notifM??0):"";
+  document.getElementById("pi-stock").value=item?.stock??"";
+  document.getElementById("pi-stock-alert").value=item?.stockAlert??"";
+  renderPiTimePicker();renderPiFreqPicker();renderPiDaysPicker();
   document.getElementById("proto-item-modal").className = "modal-bg show";
 }
 function closeProtoItemModal(){document.getElementById("proto-item-modal").className="modal-bg";}
@@ -6682,13 +6680,13 @@ function renderPiFreqPicker(){
     b.onclick=function(){
       piFreq=pair[0];renderPiFreqPicker();
       var dw=document.getElementById("pi-days-wrap");if(dw)dw.style.display=piFreq==="semanal"?"block":"none";
-      var cw=document.getElementById("pi-cycle-wrap");if(cw)cw.style.display=piFreq==="semanal"||piFreq==="intervalo"?"block":"none";
+
       var iw=document.getElementById("pi-interval-wrap");if(iw)iw.style.display=piFreq==="intervalo"?"block":"none";
     };
     el.appendChild(b);
   });
   var dw=document.getElementById("pi-days-wrap");if(dw)dw.style.display=piFreq==="semanal"?"block":"none";
-  var cw=document.getElementById("pi-cycle-wrap");if(cw)cw.style.display=(piFreq==="semanal"||piFreq==="intervalo")?"block":"none";
+
   var iw=document.getElementById("pi-interval-wrap");if(iw)iw.style.display=piFreq==="intervalo"?"block":"none";
 }
 
@@ -6703,41 +6701,38 @@ function renderPiDaysPicker(){
   });
 }
 
-function renderPiCycleSel(selId){
-  var el=document.getElementById("pi-cycle-sel");if(!el)return;
-  el.innerHTML="<option value=''>-- Sem ciclo --</option>";
-  protoCycles.forEach(function(c){
-    var opt=document.createElement("option");opt.value=c.id;opt.textContent=c.name;
-    if(selId && String(selId)===String(c.id))opt.selected=true;
-    el.appendChild(opt);
-  });
-}
-
 function saveProtoItem(){
   var name=document.getElementById("pi-name").value.trim();if(!name){alert("Coloque um nome.");return;}
   var dose=document.getElementById("pi-dose").value;
+  if(!dose||!Number.isFinite(Number(dose))||Number(dose)<=0){alert("Informe uma quantidade maior que zero.");return;}
   var unit=document.getElementById("pi-unit").value;
-  var cycSel=document.getElementById("pi-cycle-sel");
-  var cycleId=cycSel&&cycSel.value?cycSel.value:null;
+  var existingCycle=activeItemCycle(editProtoId);
+  var cycleId=existingCycle?.id||null;
   var intervalInp=document.getElementById("pi-interval");
-  var interval=piFreq==="intervalo"?(parseInt(intervalInp?intervalInp.value:15)||15):null;
+  var interval=piFreq==="intervalo"?Number(intervalInp?.value):null;
   if(piFreq==="semanal"&&!piDays.length){alert("Selecione pelo menos um dia da semana.");return;}
-  if(piFreq==="intervalo"&&(!interval||interval<1)){alert("Coloque um intervalo valido em dias.");return;}
+  if(piFreq==="intervalo"&&(!Number.isInteger(interval)||interval<1)){alert("Coloque um intervalo valido em dias.");return;}
   var nhInp=document.getElementById("pi-notif-h");
   var nmInp=document.getElementById("pi-notif-m");
   var notifH=nhInp&&nhInp.value!=""?parseInt(nhInp.value):null;
-  var notifM=nmInp&&nmInp.value!=""?parseInt(nmInp.value):0;
+  var notifM=notifH===null?null:(nmInp&&nmInp.value!==""?Number(nmInp.value):0);
   var stockInp=document.getElementById("pi-stock");
   var stockAlertInp=document.getElementById("pi-stock-alert");
   var stock=stockInp&&stockInp.value?parseFloat(stockInp.value):null;
   var stockAlert=stockAlertInp&&stockAlertInp.value?parseFloat(stockAlertInp.value):null;
+  if((notifH!==null&&(!nhInp.checkValidity()||notifH<0||notifH>23))||!nmInp.checkValidity()||(nmInp.value!==""&&notifH===null)){
+    alert("Informe um horário válido ou deixe hora e minuto em branco.");return;
+  }
+  if([stock,stockAlert].some(function(value){return value!==null&&(!Number.isFinite(value)||value<0);})){
+    alert("O estoque e o limite não podem ser negativos.");return;
+  }
   if(editProtoId){
     var it=null;for(var fi3=0;fi3<protoItems.length;fi3++){if(protoItems[fi3].id===editProtoId){it=protoItems[fi3];break;}}
-    if(it){it.name=name;it.dose=dose;it.unit=unit;it.freq=piFreq;it.days=piDays.slice();it.time=piTime;it.cycleId=cycleId;it.interval=interval;it.notifH=notifH;it.notifM=notifM;if(stock!==null)it.stock=stock;if(stockAlert!==null)it.stockAlert=stockAlert;}
+    if(it){it.name=name;it.dose=dose;it.unit=unit;it.freq=piFreq;it.days=piDays.slice();it.time=piTime;it.cycleId=cycleId;it.interval=interval;it.notifH=notifH;it.notifM=notifM;it.stock=stock;it.stockAlert=stockAlert;}
   } else {
-    protoItems.push({id:"pi_"+Date.now(),name:name,dose:dose,unit:unit,freq:piFreq,days:piDays.slice(),time:piTime,cycleId:cycleId,interval:interval,notifH:notifH,notifM:notifM,stock:stock,stockAlert:stockAlert});
+    protoItems.push({id:"pi_"+Date.now(),name:name,dose:dose,unit:unit,freq:piFreq,days:piDays.slice(),time:piTime,cycleId:cycleId,interval:interval,notifH:notifH,notifM:notifM,stock:stock,stockAlert:stockAlert,createdOn:today()});
   }
-  saveProtoData();closeProtoItemModal();renderProto();
+  saveProtoData();closeProtoItemModal();renderProto();renderDashProto();
 }
 
 // -- CYCLE MODAL ---------------------------------------------------------------
@@ -6778,13 +6773,15 @@ function renderCyColorPicker(){
 function saveCycle(){
   var name=document.getElementById("cy-name").value.trim();if(!name){alert("Coloque um nome.");return;}
   var start=document.getElementById("cy-start").value||today();
-  var total=parseInt(document.getElementById("cy-total").value)||12;
+  var total=Number(document.getElementById("cy-total").value);
+  if(!validCalendarDate(start)||!Number.isInteger(total)||total<1){alert("Informe uma data válida e um total inteiro maior que zero.");return;}
   var itemSel=document.getElementById("cy-item-sel");
   var itemId=itemSel?itemSel.value:"";
   if(!itemId){alert("Selecione um item para o ciclo.");return;}
+  if(activeItemCycle(itemId)){alert("Este item já tem um ciclo ativo.");return;}
   // Bind item to cycle
   var cycleId="cy_"+Date.now();
-  protoCycles.push({id:cycleId,name:name,start:start,total:total,color:cyColor,itemId:itemId});
+  protoCycles.push({id:cycleId,name:name,start:start,total:total,color:cyColor,itemId:itemId,trackEntries:true});
   // Update item with this cycleId
   for(var i=0;i<protoItems.length;i++){
     if(protoItems[i].id===itemId){protoItems[i].cycleId=cycleId;break;}
@@ -6801,32 +6798,30 @@ function renderProtoAdherence(){
     return;
   }
 
-  // Calculate 30-day window
-  var now = new Date();
-  var days30ago = new Date();
-  days30ago.setDate(days30ago.getDate()-30);
-  var d30str = days30ago.getFullYear()+"-"+pad(days30ago.getMonth()+1)+"-"+pad(days30ago.getDate());
-
+  var end=today();
+  var first=aD(end,-29);
   protoItems.forEach(function(item){
-    // Count expected doses in last 30 days
-    var expected = 0;
-    var actual = 0;
-
-    if(item.freq==="diario"){
-      expected = 30;
-    } else if(item.freq==="semanal" && item.days && item.days.length){
-      // Count how many of those weekdays occurred in last 30 days
-      for(var d=0;d<30;d++){
-        var dd=new Date();dd.setDate(dd.getDate()-d);
-        if(item.days.indexOf(dd.getDay())>-1) expected++;
-      }
-    } else if(item.freq==="intervalo" && item.interval){
-      expected = Math.floor(30/item.interval)||1;
+    var start=item.createdOn&&item.createdOn>first?item.createdOn:first;
+    var recorded=new Set(protoDoses.filter(function(dose){return dose.itemId===item.id&&validCalendarDate(dose.date)&&dose.date<=end;})
+      .map(function(dose){return dose.date;}));
+    var expected=0,actual=0;
+    var intervalNext=null;
+    if(item.freq==="intervalo"&&item.interval){
+      recorded.forEach(function(date){
+        var next=aD(date,item.interval);
+        if(date<start&&(!intervalNext||next>intervalNext))intervalNext=next;
+      });
     }
-
-    // Count actual doses in last 30 days
-    for(var i=0;i<protoDoses.length;i++){
-      if(protoDoses[i].itemId===item.id && protoDoses[i].date>=d30str) actual++;
+    for(var day=start;day<=end;day=aD(day,1)){
+      var scheduled=item.freq==="intervalo"&&item.interval?(!intervalNext||day>=intervalNext)
+        :(item.freq==="diario"||(item.freq==="semanal"&&(item.days||[]).includes(pLD(day).getDay())));
+      if(scheduled)expected++;
+      if(recorded.has(day)){
+        if(scheduled)actual++;
+        if(item.freq==="intervalo"&&item.interval)intervalNext=aD(day,item.interval);
+      }else if(scheduled&&item.freq==="intervalo"&&item.interval){
+        intervalNext=aD(day,item.interval);
+      }
     }
 
     if(expected===0) return;
@@ -6871,13 +6866,26 @@ function renderProtoConcluded(){
     card.style.cssText="background:rgba(255,255,255,0.02);border:1px solid rgba(255,255,255,0.06);border-radius:12px;padding:12px 14px;margin-bottom:8px;opacity:0.75";
     var statusColor=cy.status==="auto"?"#00D68F":cy.status==="manual"?"#00E5FF":"#888";
     var statusLabel=cy.status==="auto"?"Concluido automaticamente":cy.status==="manual"?"Concluido manualmente":"Encerrado";
-    card.innerHTML="<div style='display:flex;justify-content:space-between;align-items:center'><div style='font-size:13px;font-weight:800;color:"+cy.color+"'>"+cy.name+"</div><div style='font-size:10px;font-weight:700;color:"+statusColor+"'>"+cy.doseCount+"/"+cy.total+"</div></div><div style='font-size:10px;color:#444;margin-top:4px'>"+statusLabel+" em "+fmtD(cy.concludedDate)+"</div>";
+    card.innerHTML="<div style='display:flex;justify-content:space-between;align-items:center'><div style='font-size:13px;font-weight:800;color:"+cy.color+"'>"+esc(cy.name)+"</div><div style='font-size:10px;font-weight:700;color:"+statusColor+"'>"+cy.doseCount+"/"+cy.total+"</div></div><div style='font-size:10px;color:#444;margin-top:4px'>"+statusLabel+" em "+fmtD(cy.concludedDate)+"</div>";
     el.appendChild(card);
   });
 }
 
 // -- MAIN RENDER ---------------------------------------------------------------
 function renderProto(){
+  routineNotificationPermission();
+  var manage=document.getElementById("proto-manage-list");
+  manage.replaceChildren();
+  if(!protoItems.length)manage.textContent="Nenhum item cadastrado.";
+  protoItems.forEach(function(item){
+    var row=document.createElement("div");
+    row.style.cssText="display:flex;gap:8px;justify-content:space-between;align-items:center;margin-top:8px;overflow-wrap:anywhere";
+    var title=document.createElement("span");title.textContent=item.name;
+    var edit=document.createElement("button");edit.className="xbtn";edit.textContent="Editar";
+    edit.setAttribute("aria-label","Editar "+item.name);
+    edit.onclick=function(){openProtoItemModal(item.id);};
+    row.append(title,edit);manage.appendChild(row);
+  });
   renderProtoToday();
   renderProtoCycles();
   renderProtoAdherence();
@@ -6893,6 +6901,8 @@ function registerSW(){
   navigator.serviceWorker.register("./sw.js").then(function(){return navigator.serviceWorker.ready;}).then(function(reg){
     swReg = reg;
     notifUpdateUI();
+    routineNotificationPermission();
+    scheduleItemNotifs();
     // Re-schedule if notifications were enabled
     if(notifCfg.enabled) scheduleNotif();
   }).catch(function(){});
@@ -6963,36 +6973,42 @@ function getNotifMessage(){
   return {title:"FORGE - Hora de treinar!", body:"Nao esqueca de registrar seu treino hoje!"};
 }
 
-function scheduleItemNotifs(){
-  if(!swReg || !("Notification" in window) || Notification.permission !== "granted") return;
-  var now3 = new Date();
-  var dow2 = now3.getDay();
-  var todayStr3 = today();
-  protoItems.forEach(function(it){
-    if(it.notifH===null||it.notifH===undefined) return;
-    // Check if this item is due today
-    var dueToday = false;
-    if(it.freq==="diario") dueToday=true;
-    else if(it.freq==="semanal"&&it.days&&it.days.indexOf(dow2)>-1) dueToday=true;
-    else if(it.freq==="intervalo"&&it.interval){
-      var lastD2=null;for(var li2=0;li2<protoDoses.length;li2++){if(protoDoses[li2].itemId===it.id&&(!lastD2||protoDoses[li2].date>lastD2))lastD2=protoDoses[li2].date;}
-      if(!lastD2) dueToday=true;
-      else{var days2=Math.floor((pLD(todayStr3)-pLD(lastD2))/(1000*60*60*24));dueToday=days2>=it.interval;}
-    }
-    if(!dueToday) return;
-    // Already taken today?
-    var taken3=false;for(var ti3=0;ti3<protoDoses.length;ti3++){if(protoDoses[ti3].itemId===it.id&&protoDoses[ti3].date===todayStr3){taken3=true;break;}}
-    if(taken3) return;
-    // Schedule notification
-    var target3=new Date();
-    target3.setHours(it.notifH, it.notifM||0, 0, 0);
-    if(target3<=now3) return; // already passed today
-    var delay3=target3.getTime()-now3.getTime();
-    if(swReg.active){
-      swReg.active.postMessage({type:"SCHEDULE_NOTIF",delay:delay3,title:"FORGE - " + it.name,body:"Hora de tomar: " + it.dose + " " + it.unit});
-    }
-  });
+function routineNotificationPermission(){
+  var status=document.getElementById("routine-notification-permission");
+  var button=document.getElementById("btn-routine-notification");
+  var supported="Notification" in window&&Boolean(swReg);
+  button.hidden=!supported||Notification.permission!=="default";
+  status.textContent=supported&&Notification.permission==="granted"
+    ?"As notificações do navegador estão permitidas."
+    :"Os lembretes aparecem na aba Rotina.";
 }
+document.getElementById("btn-routine-notification").onclick=async function(){
+  if("Notification" in window)await Notification.requestPermission().catch(function(){});
+  routineNotificationPermission();
+};
+
+function scheduleItemNotifs(now){
+  if(document.hidden||!Array.isArray(protoItems)||!Array.isArray(protoDoses))return;
+  now=now instanceof Date?now:new Date();
+  var date=now.getFullYear()+"-"+pad(now.getMonth()+1)+"-"+pad(now.getDate());
+  var sent=gls("forge_routine_reminders",null);
+  if(!sent||sent.date!==date)sent={date:date,keys:[]};
+  var due=protoItems.filter(function(item){
+    return item.notifH!=null&&Number(item.notifH)===now.getHours()&&Number(item.notifM||0)===now.getMinutes()
+      && !sent.keys.includes(item.id)&&routineDue(item,date)
+      && !protoDoses.some(function(dose){return dose.itemId===item.id&&dose.date===date;});
+  });
+  if(!due.length)return;
+  sent.keys.push(...due.map(function(item){return item.id;}));
+  sls("forge_routine_reminders",sent);
+  var status=document.getElementById("routine-reminder-status");
+  status.textContent="Lembrete da Rotina: "+due.map(function(item){return item.name;}).join(", ");
+  status.hidden=false;
+  if(swReg&&"Notification" in window&&Notification.permission==="granted"){
+    swReg.showNotification("FORGE · Rotina",{body:"Você tem um lembrete na aba Rotina."}).catch(function(){});
+  }
+}
+setInterval(scheduleItemNotifs,15000);
 
 function scheduleNotif(){
   if(!swReg || !notifCfg.enabled) return;
@@ -7050,6 +7066,7 @@ reqWakeLock();
 // Re-request when page becomes visible again (iOS releases it on background)
 document.addEventListener("visibilitychange",function(){
   if(document.visibilityState==="visible"){
+    scheduleItemNotifs();
     reqWakeLock();
     if(notifCfg.enabled) scheduleNotif();
   } else {
