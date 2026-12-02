@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"/>
 <meta name="apple-mobile-web-app-capable" content="yes"/>
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/>
-<meta name="apple-mobile-web-app-title" content="FORGE"/>
+<meta name="apple-mobile-web-app-title" content="Olympo"/>
 <meta name="theme-color" content="#101318"/>
-<title>FORGE</title>
+<title>Olympo</title>
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" href="./forge-icon.png">
 <style>
@@ -261,8 +261,8 @@ button{touch-action:manipulation}
 .dashboard-heading{display:flex;align-items:end;justify-content:space-between;gap:12px}
 .dashboard-heading h1{font-size:clamp(30px,5vw,48px);line-height:1;letter-spacing:-.055em}
 #dash-date{font-size:13px;color:var(--text2);margin-top:9px;text-transform:capitalize}
-#dash-week-summary:empty,#dash-last:empty,#dash-proto:empty{display:none}
-.week-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+#dash-week-summary:empty,#dash-last:empty{display:none}
+.week-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .week-stat{min-width:0;border:1px solid var(--card-border);background:var(--bg2);border-radius:13px;padding:13px 10px}
 .week-stat span{display:block;font-size:11px;line-height:1.2;color:var(--text2)}
 .week-stat strong{display:block;margin-top:6px;font-size:clamp(19px,4vw,26px);font-variant-numeric:tabular-nums;letter-spacing:-.04em}
@@ -286,6 +286,13 @@ button{touch-action:manipulation}
 #date-picker{min-height:36px}
 #notes{font-size:16px;color:var(--text)}
 .xbtn{min-height:35px;letter-spacing:.02em}
+.action-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.subpage-heading{margin:0 0 14px}
+.history-nav{margin-bottom:16px}
+.history-nav [aria-current="true"]{color:var(--accent);border-color:var(--accent)}
+.backup-actions{padding:14px 18px}
+.hero-cardio{min-height:44px;padding:0 14px;font-size:13px}
+.tech-options summary{min-height:35px;display:list-item;align-content:center;color:var(--text2);font-size:11px;cursor:pointer}
 #page-log > div:first-child,#page-report > div:first-child{flex-wrap:wrap;gap:8px}
 #dash-last{min-width:0}
 #t-pill,#t-overlay{bottom:calc(73px + env(safe-area-inset-bottom))}
@@ -295,8 +302,8 @@ body:not(.theme-light) :is(.page,.modal-sh) [style*="color:#333"]{color:var(--te
 @media(min-width:780px){
   #dashboard{grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);align-items:start;gap:16px}
   .dashboard-heading,.week-stats,#dash-week-summary{grid-column:1/-1}
-  #dash-treino{grid-column:1;grid-row:4/6}
-  #dash-last,#dash-proto{grid-column:2}
+  #dash-treino,#dash-last{grid-column:1}
+  #cardio-week-panel{grid-column:2}
 
   #home-entry{max-width:760px}
   .week-stat{padding:14px 17px}
@@ -367,7 +374,7 @@ body:not(.theme-light) :is(.page,.modal-sh) [style*="color:#333"]{color:var(--te
 <body>
 <div id="app">
 <header class="hdr">
-  <div class="logo"><span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 5 13h6l-1 9 9-12h-6l1-8Z"/></svg></span>FORGE</div>
+  <div class="logo"><span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 5 13h6l-1 9 9-12h-6l1-8Z"/></svg></span>Olympo</div>
   <div class="header-label">Diário de treino</div>
 </header>
 
@@ -376,13 +383,12 @@ body:not(.theme-light) :is(.page,.modal-sh) [style*="color:#333"]{color:var(--te
     <div class="dashboard-heading">
       <div><h1>Meu treino</h1><p id="dash-date"></p></div>
     </div>
-    <div class="week-stats" id="week-stats" aria-label="Atividade desta semana"></div>
-    <div id="dash-week-summary"></div>
     <div id="dash-treino"></div>
+    <section id="cardio-week-panel" class="cfg-sec" aria-label="Meta semanal de cardio"></section>
+    <div class="week-stats" id="week-stats" aria-label="Atividade desta semana"></div>
     <div id="dash-last"></div>
-    <div id="dash-proto"></div>
+    <div id="dash-week-summary"></div>
   </div>
-  <section id="cardio-week-panel" class="cfg-sec" aria-label="Meta semanal de cardio"></section>
   <section id="home-entry" aria-labelledby="entry-title">
     <h2 class="section-heading" id="entry-title">Registrar atividade</h2>
   <div class="date-card">
@@ -390,7 +396,6 @@ body:not(.theme-light) :is(.page,.modal-sh) [style*="color:#333"]{color:var(--te
     <input type="date" id="date-picker" aria-label="Data do treino" style="background:transparent;border:none;color:#E8E8F0;font-size:14px;font-weight:700;outline:none;width:100%;font-family:Courier,monospace"/></div>
     <div id="date-wd" style="font-size:9px;color:#555;letter-spacing:1px"></div>
   </div>
-  <div id="suggestion-banner" style="display:none;align-items:center;margin-bottom:11px;background:#0D0D15;border:1px solid #1E1E2E;border-radius:11px;padding:9px 13px;gap:4px"></div>
   <div class="sw-card" id="gym-card">
     <button type="button" class="sw-row" id="gym-row" aria-expanded="false" aria-controls="gym-body">
       <div style="display:flex;align-items:center;gap:9px">
@@ -425,8 +430,9 @@ body:not(.theme-light) :is(.page,.modal-sh) [style*="color:#333"]{color:var(--te
 </main>
 
 <div class="page" id="page-proto">
+  <button class="xbtn subpage-heading" type="button" data-go-page="config">Voltar aos Ajustes</button>
   <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:5px">
-    <div style="font-weight:800;font-size:22px;letter-spacing:-0.5px">Protocolo</div>
+    <div style="font-weight:800;font-size:22px;letter-spacing:-0.5px">Rotina</div>
     <button class="xbtn" id="btn-new-proto-item" style="border-color:rgba(0,229,255,0.4);color:#00E5FF">+ ITEM</button>
   </div>
   <div id="proto-date-label" style="font-size:10px;color:#555;letter-spacing:1.5px;margin-bottom:14px"></div>
@@ -436,7 +442,7 @@ body:not(.theme-light) :is(.page,.modal-sh) [style*="color:#333"]{color:var(--te
   <div id="proto-today"></div>
   <details class="cfg-sec" style="padding:12px;margin-top:12px">
     <summary>Lembretes</summary>
-    <p class="personal-status">Os lembretes funcionam enquanto o FORGE estiver aberto e visível.</p>
+    <p class="personal-status">Os lembretes funcionam enquanto o Olympo estiver aberto e visível.</p>
     <button class="xbtn" id="btn-routine-notification" type="button">Permitir notificações do navegador</button>
     <p id="routine-notification-permission" class="personal-status" role="status"></p>
   </details>
@@ -469,16 +475,11 @@ body:not(.theme-light) :is(.page,.modal-sh) [style*="color:#333"]{color:var(--te
 </div>
 
 <div class="page" id="page-log">
-  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:5px">
-    <div style="font-weight:800;font-size:22px;letter-spacing:-0.5px">Histórico</div>
-    <div style="display:flex;gap:6px">
-      <button class="xbtn" id="btn-export" style="border-color:#00E5FF55;color:#00E5FF">EXPORTAR</button>
-      <button class="xbtn" id="btn-import" style="border-color:#A855F755;color:#A855F7">IMPORTAR</button>
-      <input type="file" id="import-file" accept=".json" style="display:none"/>
-      <button class="xbtn" id="btn-clear">LIMPAR</button>
-    </div>
-  </div>
-  <p class="personal-status">O histórico é salvo neste navegador. Use Exportar para guardar uma cópia dos dados.</p>
+  <h2 class="section-heading">Histórico</h2>
+  <nav class="action-row history-nav" aria-label="Visualização do histórico">
+    <button class="xbtn" type="button" data-go-page="log" aria-current="true">Sessões</button>
+    <button class="xbtn" type="button" data-go-page="report">Evolução</button>
+  </nav>
   <div id="log-count" style="font-size:9px;color:#555;letter-spacing:2px;margin-bottom:10px"></div>
   <!-- Filter bar -->
   <div id="log-filter-bar" style="display:flex;gap:6px;margin-bottom:14px;overflow-x:auto;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;padding-bottom:2px"></div>
@@ -486,24 +487,23 @@ body:not(.theme-light) :is(.page,.modal-sh) [style*="color:#333"]{color:var(--te
 </div>
 
 <div class="page" id="page-report">
-  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:13px">
-    <div style="font-weight:800;font-size:22px;letter-spacing:-0.5px">Evolução</div>
-    <div style="display:flex;gap:6px">
-      <button class="xbtn" id="btn-evolution" style="border-color:var(--accent)44;color:var(--accent)">EVOLUCAO</button>
-      <button class="xbtn" id="btn-pdf">PDF</button>
-    </div>
-  </div>
+  <h2 class="section-heading">Histórico</h2>
+  <nav class="action-row history-nav" aria-label="Visualização do histórico">
+    <button class="xbtn" type="button" data-go-page="log">Sessões</button>
+    <button class="xbtn" type="button" data-go-page="report" aria-current="true">Evolução</button>
+  </nav>
+  <button class="xbtn subpage-heading" id="btn-evolution" type="button">Resumo de evolução</button>
   <div style="display:flex;gap:5px;margin-bottom:14px">
     <button class="rtab" id="rt-week">Semana</button>
     <button class="rtab" id="rt-month">Mes</button>
     <button class="rtab" id="rt-year">Ano</button>
-    <button class="rtab" id="rt-weight">Peso</button>
   </div>
   <div id="report-body"></div>
 </div>
 
 <!-- NUTRI PAGE -->
 <div class="page" id="page-nutri">
+  <button class="xbtn subpage-heading" type="button" data-go-page="config">Voltar aos Ajustes</button>
   <div style="display:flex;align-items:center;gap:8px;margin-bottom:16px">
     <span style="font-size:22px">&#127869;</span>
     <div style="font-size:22px;font-weight:800;letter-spacing:-0.5px">Nutricao</div>
@@ -558,6 +558,10 @@ body:not(.theme-light) :is(.page,.modal-sh) [style*="color:#333"]{color:var(--te
     <button id="btn-add-meal" class="xbtn" style="border-color:rgba(0,229,255,0.3);color:var(--accent);font-size:9px">+ Refeicao</button>
   </div>
   <div id="meals-list"></div>
+  <details class="cfg-sec" id="weight-report-details">
+    <summary class="cfg-hdr">Histórico de peso</summary>
+    <div id="weight-report-body"></div>
+  </details>
 </div>
 
 <div class="page" id="page-config">
@@ -578,8 +582,18 @@ body:not(.theme-light) :is(.page,.modal-sh) [style*="color:#333"]{color:var(--te
     </div>
   </div>
 
-  <div class="cfg-sec">
-    <div class="cfg-hdr">
+  <section class="cfg-sec" aria-labelledby="backup-title">
+    <div class="cfg-hdr"><h2 id="backup-title" style="font-size:13px">Dados e backup</h2></div>
+    <div class="action-row backup-actions">
+      <button class="xbtn" id="btn-export" style="border-color:#00E5FF55;color:#00E5FF">Exportar backup</button>
+      <button class="xbtn" id="btn-import" style="border-color:#A855F755;color:#A855F7">Restaurar backup</button>
+      <input type="file" id="import-file" accept=".json" style="display:none"/>
+      <button class="xbtn" id="btn-clear">Apagar histórico</button>
+    </div>
+    <details>
+    <summary class="cfg-hdr">Backup pelo Google Drive</summary>
+    <div>
+      <div class="cfg-hdr">
       <div><div style="font-size:13px;font-weight:700;color:#E8E8F0">Google Drive</div><div style="font-size:9px;color:#555;margin-top:1px">Backup automatico na nuvem</div></div>
     </div>
     <div style="padding:16px 18px">
@@ -592,8 +606,17 @@ body:not(.theme-light) :is(.page,.modal-sh) [style*="color:#333"]{color:var(--te
         <button id="btn-gdrive-logout" style="display:none;background:rgba(255,61,113,0.1);border:1px solid rgba(255,61,113,0.3);color:#FF3D71;border-radius:10px;padding:10px 16px;font-size:11px;font-weight:700;cursor:pointer;letter-spacing:0.5px">Desconectar</button>
       </div>
     </div>
-  </div>
-  
+    </div>
+    </details>
+  </section>
+
+  <section class="cfg-sec" aria-labelledby="extras-title">
+    <div class="cfg-hdr"><h2 id="extras-title" style="font-size:13px">Extras</h2></div>
+    <div class="action-row backup-actions">
+      <button class="xbtn" type="button" data-go-page="proto">Rotina</button>
+      <button class="xbtn" type="button" data-go-page="nutri">Nutrição</button>
+    </div>
+  </section>
   <div class="cfg-sec">
     <div class="cfg-hdr">
       <div><div style="font-size:13px;font-weight:700;color:#E8E8F0">Tema</div><div style="font-size:9px;color:#555;margin-top:1px">Aparencia do aplicativo</div></div>
@@ -630,9 +653,6 @@ body:not(.theme-light) :is(.page,.modal-sh) [style*="color:#333"]{color:var(--te
 <nav class="nav-bar" aria-label="Navegação principal">
   <button class="nb" id="nav-home"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12l9-9 9 9"/><path d="M5 10v10h14V10"/></svg></span>Treino</button>
   <button class="nb" id="nav-log"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg></span>Histórico</button>
-  <button class="nb" id="nav-report"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19V5"/><path d="M4 19h16"/><path d="M7 14l4-4 3 3 5-6"/></svg></span>Evolução</button>
-  <button class="nb" id="nav-proto"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8" width="18" height="8" rx="4"/><path d="M12 8v8"/></svg></span>Rotina</button>
-  <button class="nb" id="nav-nutri"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="5" r="2.5"/><path d="M12 7.5v8"/><path d="M12 10l-4-1.5M12 10l4-1.5"/><path d="M12 15.5l-3 5.5M12 15.5l3 5.5"/></svg></span>Nutrição</button>
   <button class="nb" id="nav-config"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 11-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 11-2.83-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 112.83-2.83l.06.06a1.65 1.65 0 001.82.33H9a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 112.83 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z"/></svg></span>Ajustes</button>
 </nav>
 
@@ -783,9 +803,7 @@ body:not(.theme-light) :is(.page,.modal-sh) [style*="color:#333"]{color:var(--te
     </div>
     <div style="display:flex;gap:9px">
       <button id="btn-close-ficha2" style="flex:1;padding:12px;border-radius:10px;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.1);color:#888;font-weight:700;font-size:10px;cursor:pointer;font-family:inherit">FECHAR</button>
-      <button id="btn-share-ficha" style="flex:1;padding:12px;border-radius:10px;background:var(--accent)22;border:1px solid var(--accent)44;color:var(--accent);font-weight:700;font-size:10px;cursor:pointer;font-family:inherit;letter-spacing:1px">PRINT / SHARE</button>
     </div>
-    <div style="font-size:8px;color:#333;text-align:center;margin-top:8px">Segure o botao PRINT para tirar print e compartilhar</div>
   </div>
 </div>
 
@@ -828,9 +846,7 @@ body:not(.theme-light) :is(.page,.modal-sh) [style*="color:#333"]{color:var(--te
     </div>
     <div style="display:flex;gap:9px">
       <button id="btn-close-evolution2" style="flex:1;padding:12px;border-radius:10px;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.1);color:#888;font-weight:700;font-size:10px;cursor:pointer;font-family:inherit">FECHAR</button>
-      <button id="btn-share-evolution" style="flex:1;padding:12px;border-radius:10px;background:var(--accent)22;border:1px solid var(--accent)44;color:var(--accent);font-weight:700;font-size:10px;cursor:pointer;font-family:inherit;letter-spacing:1px">PRINT / SHARE</button>
     </div>
-    <div style="font-size:8px;color:#333;text-align:center;margin-top:8px">Segure o botao PRINT para tirar print e compartilhar com seu personal</div>
   </div>
 </div>
 
@@ -859,12 +875,12 @@ body:not(.theme-light) :is(.page,.modal-sh) [style*="color:#333"]{color:var(--te
       <button class="xbtn" id="btn-close-terms">X</button>
     </div>
     <div style="font-size:11px;color:#AAA;line-height:1.7">
-      <p style="margin:0 0 12px"><b>O FORGE e uma ferramenta de registro pessoal de treinos.</b> Ele nao e um servico medico e nao substitui acompanhamento profissional.</p>
+      <p style="margin:0 0 12px"><b>O Olympo e uma ferramenta de registro pessoal de treinos.</b> Ele nao e um servico medico e nao substitui acompanhamento profissional.</p>
       <p style="margin:0 0 12px"><b>Registro pessoal:</b> o app apenas registra as informacoes que voce insere (treinos, medidas, nutricao, anotacoes). Ele nao sugere, recomenda, calcula doses nem prescreve treinos, dietas ou substancias.</p>
       <p style="margin:0 0 12px"><b>Sua responsabilidade:</b> qualquer decisao sobre treino, dieta ou uso de substancias e exclusivamente sua e deve ser acompanhada por profissionais de saude qualificados. O desenvolvedor nao se responsabiliza por consequencias dessas decisoes.</p>
       <p style="margin:0 0 12px"><b>Conta e dados:</b> voce e responsavel por suas credenciais. Seus dados sao tratados conforme a Politica de Privacidade.</p>
       <p style="margin:0 0 12px"><b>Idade:</b> o uso e destinado a maiores de 18 anos.</p>
-      <p style="margin:0 0 14px;color:#666;font-size:10px">Este e um resumo. Ao aceitar, voce concorda com os Termos de Uso completos do FORGE.</p>
+      <p style="margin:0 0 14px;color:#666;font-size:10px">Este e um resumo. Ao aceitar, voce concorda com os Termos de Uso completos do Olympo.</p>
       <a href="termos.html" target="_blank" rel="noopener" style="display:block;text-align:center;padding:11px;border-radius:10px;background:var(--accent)15;border:1px solid var(--accent)44;color:var(--accent);font-weight:700;font-size:11px;text-decoration:none;letter-spacing:0.5px">Ler documento completo</a>
     </div>
   </div>
@@ -882,7 +898,7 @@ body:not(.theme-light) :is(.page,.modal-sh) [style*="color:#333"]{color:var(--te
       <p style="margin:0 0 12px"><b>Dados de saude:</b> medidas, peso e anotacoes que voce registrar sao tratados com seu consentimento e usados apenas para voce acompanhar seu proprio historico. Nao vendemos nem compartilhamos esses dados.</p>
       <p style="margin:0 0 12px"><b>Armazenamento:</b> seus dados ficam no seu aparelho e, quando logado, na nuvem (Firebase/Google) para sincronizacao e backup. Cada usuario acessa somente os proprios dados.</p>
       <p style="margin:0 0 12px"><b>Seus direitos (LGPD):</b> voce pode acessar, corrigir, exportar e excluir seus dados, e revogar o consentimento a qualquer momento.</p>
-      <p style="margin:0 0 14px;color:#666;font-size:10px">Este e um resumo. Ao aceitar, voce concorda com a Politica de Privacidade completa do FORGE.</p>
+      <p style="margin:0 0 14px;color:#666;font-size:10px">Este e um resumo. Ao aceitar, voce concorda com a Politica de Privacidade completa do Olympo.</p>
       <a href="privacidade.html" target="_blank" rel="noopener" style="display:block;text-align:center;padding:11px;border-radius:10px;background:var(--accent)15;border:1px solid var(--accent)44;color:var(--accent);font-weight:700;font-size:11px;text-decoration:none;letter-spacing:0.5px">Ler documento completo</a>
     </div>
   </div>
@@ -1083,9 +1099,7 @@ body:not(.theme-light) :is(.page,.modal-sh) [style*="color:#333"]{color:var(--te
     <div id="summary-content"></div>
     <div style="display:flex;gap:9px;margin-top:20px">
       <button id="btn-close-summary" style="flex:1;padding:12px;border-radius:10px;background:#1A1A28;border:1px solid #2A2A3A;color:#888;font-weight:700;font-size:10px;cursor:pointer;font-family:Courier,monospace;letter-spacing:1px">FECHAR</button>
-      <button id="btn-print-summary" style="flex:1;padding:12px;border-radius:10px;background:#00E5FF22;border:1px solid #00E5FF;color:#00E5FF;font-weight:700;font-size:10px;cursor:pointer;font-family:Courier,monospace;letter-spacing:1px">PRINT / SHARE</button>
     </div>
-    <div style="font-size:8px;color:#333;text-align:center;margin-top:8px">Segure o botao PRINT para tirar print e compartilhar</div>
   </div>
 </div>
 
@@ -1153,7 +1167,7 @@ body:not(.theme-light) :is(.page,.modal-sh) [style*="color:#333"]{color:var(--te
 <div id="login-screen" style="display:none;position:fixed;inset:0;z-index:9999;background:var(--bg);overflow-y:auto">
   <div style="min-height:100%;display:flex;flex-direction:column;justify-content:center;padding:30px 24px;max-width:380px;margin:0 auto">
     <div style="text-align:center;margin-bottom:30px">
-      <div style="font-size:38px;font-weight:900;letter-spacing:3px;color:var(--accent)">FORGE</div>
+      <div style="font-size:38px;font-weight:900;letter-spacing:3px;color:var(--accent)">Olympo</div>
       <div style="font-size:11px;color:#555;margin-top:6px;letter-spacing:1px">Seu treino, sua evolucao</div>
     </div>
 
@@ -1472,14 +1486,15 @@ function applyTheme(t){
 
 function setPage(p){
   curPage=p;
+  var navPage=p==="report"?"log":(["proto","nutri"].includes(p)?"config":p);
   var ps=["home","log","report","proto","nutri","config"];
   for(var i=0;i<ps.length;i++){
     var pg=document.getElementById("page-"+ps[i]);
     var nb=document.getElementById("nav-"+ps[i]);
     if(pg)pg.className="page"+(ps[i]===p?" active":"");
     if(nb){
-      nb.className=ps[i]===p?"nb active-tab":"nb";
-      if(ps[i]===p)nb.setAttribute("aria-current","page");
+      nb.className=ps[i]===navPage?"nb active-tab":"nb";
+      if(ps[i]===navPage)nb.setAttribute("aria-current","page");
       else nb.removeAttribute("aria-current");
     }
   }
@@ -1491,19 +1506,6 @@ function setPage(p){
   if(p==="proto") renderProto();
   if(p==="nutri") renderNutri();
   if(p==="config"){renderThemePicker();renderPrograms();renderCatCfg();renderLibCfg();notifUpdateUI();}
-}
-
-function showSuggestionBanner(){
-  var el=document.getElementById("suggestion-banner");
-  if(!el)return;
-  var sugId=getTodayCatId();
-  var cat=sugId?gC(sugId):null;
-  if(cat){
-    el.style.display="flex";
-    el.innerHTML="<span style='font-size:10px;color:#555'>Sugestao hoje:</span><span style='font-size:10px;font-weight:700;margin-left:5px;color:"+cat.color+"'>"+esc(cat.name)+"</span>";
-  } else {
-    el.style.display="none";
-  }
 }
 
 function applyGym(){
@@ -1897,7 +1899,10 @@ function renderTechBadge(wrap,ex,ac){
     addBtn.style.cssText="display:inline-flex;align-items:center;gap:4px;background:transparent;border:1px dashed rgba(255,255,255,0.15);border-radius:6px;padding:3px 8px;cursor:pointer;font-family:inherit";
     addBtn.innerHTML="<span style='font-size:9px;color:#666'>+ Tecnica</span>";
     addBtn.onclick=function(){openTechModal(ex.id);};
-    wrap.appendChild(addBtn);
+    var options=document.createElement("details");options.className="tech-options";
+    var summary=document.createElement("summary");summary.textContent="Mais opções";
+    options.append(summary,addBtn);
+    wrap.appendChild(options);
   }
 }
 
@@ -2970,6 +2975,7 @@ function renderLogFilterBar(){
   allBtn.style.cssText="flex-shrink:0;padding:6px 14px;border-radius:8px;border:1px solid;cursor:pointer;font-size:10px;font-weight:700;font-family:inherit;white-space:nowrap;background:"+(logFilter==="all"?"var(--accent)22":"rgba(255,255,255,0.04)")+";color:"+(logFilter==="all"?"var(--accent)":"#555")+";border-color:"+(logFilter==="all"?"var(--accent)":"rgba(255,255,255,0.08)");
   allBtn.onclick=function(){logFilter="all";logRenderLimit=30;renderLog();};
   bar.appendChild(allBtn);
+  if(clogs.length)catList.unshift({id:"cardio",name:"Cardio",color:"#FF9F0A"});
   // Category buttons
   catList.forEach(function(c){
     var b=document.createElement("button");
@@ -3079,29 +3085,50 @@ function editHistorySeries(log,ex,index,trigger){
 function renderLog(){
   var list=document.getElementById("log-list");
   renderLogFilterBar();
-  var filtered=[];
-  for(var fi=0;fi<logs.length;fi++){
-    if(logFilter==="all"||logs[fi].catId===logFilter)filtered.push(logs[fi]);
+  var byWorkout=new Map(logs.map(function(log){return [log.id,log];}));
+  var legacyWorkout=new Map(logs.map(function(log){return [log.date+"|"+log.catId,log];}));
+  var cardioByWorkout=new Map();
+  var entries=[];
+  if(logFilter!=="cardio"){
+    logs.forEach(function(log){
+      if(logFilter==="all"||log.catId===logFilter)entries.push({log:log,date:log.date,id:log.id});
+    });
   }
-  document.getElementById("log-count").textContent=filtered.length+(filtered.length!==1?" SESSOES":" SESSAO")+(logFilter!=="all"?" FILTRADAS":" REGISTRADAS");
-  list.innerHTML="";
-  if(!logs.length){
-    list.innerHTML="<div class='empty-state'><div class='es-icon'>&#127947;</div><div class='es-title'>Nenhum treino ainda</div><div class='es-sub'>Seu historico vai aparecer aqui depois do primeiro treino salvo.</div></div>";
+  clogs.forEach(function(cardio){
+    var log=cardio.workoutId!=null?byWorkout.get(cardio.workoutId):legacyWorkout.get(cardio.date+"|"+cardio.catId);
+    if(log){
+      if(!cardioByWorkout.has(log))cardioByWorkout.set(log,[]);
+      cardioByWorkout.get(log).push(cardio);
+    }
+    if(logFilter==="cardio"||(!log&&logFilter==="all"))entries.push({cardio:cardio,date:cardio.date,id:cardio.id});
+  });
+  entries.sort(function(a,b){return b.date.localeCompare(a.date)||(Number(b.id)||0)-(Number(a.id)||0);});
+  var total=entries.length;
+  document.getElementById("log-count").textContent=total+(total===1?" sessão":" sessões");
+  list.replaceChildren();
+  if(!total){
+    var empty=document.createElement("p");
+    empty.className="personal-status";
+    empty.textContent=logFilter==="all"?"Nenhuma atividade registrada.":"Nenhuma atividade neste filtro.";
+    list.appendChild(empty);
     return;
   }
-  if(!filtered.length){
-    list.innerHTML="<div class='empty-state' style='padding:30px'><div class='es-icon' style='font-size:36px'>&#128269;</div><div class='es-title' style='font-size:14px'>Nenhuma sessao</div><div class='es-sub'>Sem treinos para esse filtro.</div></div>";
-    return;
+  function cardioDetails(cardio,includeDate){
+    var detail=document.createElement("p");
+    detail.className="personal-status";
+    detail.style.cssText="margin:6px 0;padding:8px;border:1px solid var(--card-border);border-radius:8px";
+    detail.textContent=(includeDate?fmtD(cardio.date)+" · ":"")+cardio.type+" · "+cardio.duration+" min"+(cardio.intensity?" · "+cardio.intensity:"");
+    return detail;
   }
-  // Build cardio index (O(1) lookup instead of O(n*m))
-  var cardioIdx={};
-  for(var ci=0;ci<clogs.length;ci++){cardioIdx[clogs[ci].date+"|"+clogs[ci].catId]=clogs[ci];}
-  // Pagination: render newest first, up to logRenderLimit
-  var total=filtered.length;
-  var shown=0;
-  for(var i=total-1;i>=0 && shown<logRenderLimit;i--,shown++){
-    var log=filtered[i];var col=log.catColor||"#666";
-    var cl=cardioIdx[log.date+"|"+log.catId]||null;
+  for(var entry of entries.slice(0,logRenderLimit)){
+    if(entry.cardio){
+      var cardioCard=document.createElement("div");cardioCard.className="cfg-sec";
+      cardioCard.style.padding="12px";
+      cardioCard.appendChild(cardioDetails(entry.cardio,true));
+      list.appendChild(cardioCard);
+      continue;
+    }
+    var log=entry.log;var col=log.catColor||"#666";
     var card=document.createElement("div");card.className="log-card";card.style.cssText="background:linear-gradient(145deg,var(--bg2),var(--bg3));border:1px solid "+col+"22;border-radius:14px;margin-bottom:10px;overflow:hidden";
     var hdr=document.createElement("div");hdr.style.cssText="background:"+col+"15;padding:9px 12px;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid "+col+"22";
     var durTxt="";
@@ -3142,7 +3169,7 @@ function renderLog(){
         xd.appendChild(sr3);body.appendChild(xd);
       }
     }
-    if(cl){var cd2=document.createElement("div");cd2.style.cssText="display:flex;align-items:center;gap:6px;margin-top:6px;background:rgba(255,159,10,.07);border:1px solid rgba(255,159,10,.22);border-radius:6px;padding:5px 8px";cd2.innerHTML="<span style='font-size:9px;color:#FF9F0A;font-weight:700'>"+esc(cl.type)+"</span><span style='font-size:9px;color:#FF9F0A'>"+cl.duration+"min</span><span style='font-size:8px;color:#AA6A00;margin-left:auto'>"+esc(cl.intensity)+"</span>";body.appendChild(cd2);}
+    (cardioByWorkout.get(log)||[]).forEach(function(cardio){body.appendChild(cardioDetails(cardio,false));});
     if(log.notes){var nd2=document.createElement("div");nd2.style.cssText="margin-top:6px;font-size:9px;color:#555;font-style:italic";nd2.textContent='"'+log.notes+'"';body.appendChild(nd2);}
     card.appendChild(body);list.appendChild(card);
   }
@@ -3174,7 +3201,7 @@ function importData(inp){
          || ["cats","lib","cardio","protoItems","protoCycles","protoDoses","protoConcluded","weightLog","antroLog","meals","programs"].some(function(key){return data[key]!=null&&!Array.isArray(data[key]);})
          || data.logs.some(function(log){return !log||typeof log.date!=="string";})
          || (data.cats||[]).some(function(cat){return !cat||!Array.isArray(cat.exercises);})){
-        alert("Selecione um backup válido do FORGE.");
+        alert("Selecione um backup válido do Olympo.");
         return;
       }
       if(!confirm("Restaurar este backup e substituir os registros atuais pelas informações do arquivo?"))return;
@@ -3206,7 +3233,7 @@ function importData(inp){
       sls("forge_meals",meals);sls("forge_meal_checks",mealChecks);
       sls("forge_water",waterLog);sls("forge_water_goal",waterGoal);sls("forge_water_hist",waterHistory);
       sls("t5_schedule",schedule);sls("forge_programs",programs);syncScheduleFromProgram();
-      inp.value="";renderLog();fsScheduleSave();alert("Importado com sucesso!");
+      inp.value="";setPage(curPage);fsScheduleSave();alert("Importado com sucesso!");
     }catch(err){alert("Erro ao importar o arquivo.");}
   };
   reader.readAsText(file);
@@ -3214,7 +3241,7 @@ function importData(inp){
 
 function setRTab(t){
   rTab=t;
-  var ts=["week","month","year","weight"];
+  var ts=["week","month","year"];
   for(var i=0;i<ts.length;i++){var b=document.getElementById("rt-"+ts[i]);if(b)b.className="rtab"+(ts[i]===t?" active":"");}
   renderReport();
 }
@@ -3223,7 +3250,6 @@ function renderReport(){
   if(rTab==="week")buildWeek();
   else if(rTab==="month")buildMonth();
   else if(rTab==="year")buildYear();
-  else if(rTab==="weight")buildWeightReport();
 }
 
 function openEvolution(){
@@ -3235,7 +3261,7 @@ function openEvolution(){
   var hdr = document.createElement("div");
   hdr.style.cssText = "margin-bottom:16px";
   var now = new Date();
-  hdr.innerHTML = "<div style='font-size:13px;font-weight:800;color:#888;letter-spacing:1px;margin-bottom:4px'>FORGE</div>"+
+  hdr.innerHTML = "<div style='font-size:13px;font-weight:800;color:#888;letter-spacing:1px;margin-bottom:4px'>Olympo</div>"+
     "<div style='font-size:20px;font-weight:900;color:var(--accent);letter-spacing:-0.5px'>Relatorio de Evolucao</div>"+
     "<div style='font-size:10px;color:#555;margin-top:3px'>Gerado em "+pad(now.getDate())+"/"+pad(now.getMonth()+1)+"/"+now.getFullYear()+"</div>";
   fc.appendChild(hdr);
@@ -3293,56 +3319,11 @@ function openEvolution(){
     fc.appendChild(sec2);
   }
 
-  // SECTION 3: Body measurements evolution (antro)
-  if(antroLog&&antroLog.length>=2){
-    var sorted = antroLog.slice().sort(function(a,b){return a.date<b.date?-1:1;});
-    var first = sorted[0], last = sorted[sorted.length-1];
-    var sec3 = document.createElement("div");
-    sec3.style.cssText = "margin-bottom:14px";
-    var sec3html = "<div style='font-size:10px;color:#555;letter-spacing:1.5px;font-weight:600;margin-bottom:8px'>MEDIDAS CORPORAIS ("+fmtD(first.date)+" &#8594; "+fmtD(last.date)+")</div>";
-    var shown3 = 0;
-    ANTRO_FIELDS.forEach(function(f){
-      var v1 = first.fields?first.fields[f.key]:null;
-      var v2 = last.fields?last.fields[f.key]:null;
-      if(v1===null||v1===undefined||v1===""||v2===null||v2===undefined||v2==="")return;
-      var d = Math.round((v2-v1)*10)/10;
-      var dColor = d>0?"#FB5C73":d<0?"#10D9A0":"#555";
-      sec3html += "<div style='display:flex;justify-content:space-between;align-items:center;padding:5px 0;border-bottom:1px solid rgba(255,255,255,0.04)'>"+
-        "<span style='font-size:11px;color:#CCC'>"+f.label+"</span>"+
-        "<span style='font-size:11px;font-weight:700'><span style='color:#555'>"+v1+f.unit+"</span> <span style='color:var(--accent)'>&#8594; "+v2+f.unit+"</span>"+(d!==0?" <span style='color:"+dColor+"'>"+(d>0?"+":"")+d.toFixed(1)+"</span>":"")+"</span></div>";
-      shown3++;
-    });
-    if(shown3>0){sec3.innerHTML=sec3html;fc.appendChild(sec3);}
-  }
-
-  // SECTION 4: Body weight evolution
-  if(weightLog&&weightLog.length>=2){
-    var wSorted = weightLog.slice().sort(function(a,b){return a.date<b.date?-1:1;});
-    var wFirst = wSorted[0], wLast = wSorted[wSorted.length-1];
-    var wDiff = Math.round((wLast.weight-wFirst.weight)*10)/10;
-    var wColor = wDiff>0?"#FB5C73":wDiff<0?"#10D9A0":"#555";
-    var sec4 = document.createElement("div");
-    sec4.style.cssText = "margin-bottom:14px";
-    sec4.innerHTML = "<div style='font-size:10px;color:#555;letter-spacing:1.5px;font-weight:600;margin-bottom:8px'>PESO CORPORAL</div>"+
-      "<div style='font-size:13px;font-weight:700'><span style='color:#555'>"+wFirst.weight+"kg</span> <span style='color:var(--accent)'>&#8594; "+wLast.weight+"kg</span> <span style='color:"+wColor+"'>"+(wDiff>0?"+":"")+wDiff.toFixed(1)+"kg</span></div>"+
-      "<div style='font-size:9px;color:#444;margin-top:2px'>"+fmtD(wFirst.date)+" ate "+fmtD(wLast.date)+" &bull; "+wSorted.length+" registros</div>";
-    fc.appendChild(sec4);
-  }
-
-  // Footer
-  var div2 = document.createElement("div");
-  div2.style.cssText = "height:1px;background:var(--accent)33;margin-top:4px;margin-bottom:10px";
-  fc.appendChild(div2);
-  var footer = document.createElement("div");
-  footer.style.cssText = "text-align:center;font-size:9px;color:#333;letter-spacing:2px;font-weight:600";
-  footer.textContent = "FORGE - Seu treino, sua evolucao";
-  fc.appendChild(footer);
-
   document.getElementById("evolution-modal").className = "modal-bg show";
 }
 
 function buildWeightReport(){
-  var rb = document.getElementById("report-body");
+  var rb = document.getElementById("weight-report-body");
   if(!rb) return;
   rb.innerHTML = "";
   if(!weightLog || weightLog.length === 0){
@@ -3920,7 +3901,6 @@ function renderScheduleCfg(){
         else{delete schedule[String(day)];}
         sls("t5_schedule",schedule);
         try{fsScheduleSave();}catch(e){}
-        showSuggestionBanner();
         // Update color indicator
         updDayColor();
       };
@@ -4065,7 +4045,7 @@ function openFicha(catId){
   // Header
   var hdr = document.createElement("div");
   hdr.style.cssText = "margin-bottom:16px";
-  hdr.innerHTML = "<div style='font-size:13px;font-weight:800;color:#888;letter-spacing:1px;margin-bottom:4px'>FORGE</div>"+
+  hdr.innerHTML = "<div style='font-size:13px;font-weight:800;color:#888;letter-spacing:1px;margin-bottom:4px'>Olympo</div>"+
     "<div style='font-size:22px;font-weight:900;color:"+cat.color+";letter-spacing:-0.5px'>"+esc(cat.name)+"</div>"+
     (lastLog?"<div style='font-size:10px;color:#555;margin-top:3px'>Ultima sessao: "+fmtD(lastLog.date)+"</div>":"");
   fc.appendChild(hdr);
@@ -4111,7 +4091,7 @@ function openFicha(catId){
   fc.appendChild(div2);
   var footer = document.createElement("div");
   footer.style.cssText = "text-align:center;font-size:9px;color:#333;letter-spacing:2px;font-weight:600";
-  footer.textContent = "FORGE - Seu treino, sua evolucao";
+  footer.textContent = "Olympo - Seu treino, sua evolucao";
   fc.appendChild(footer);
 
   document.getElementById("ficha-modal").className = "modal-bg show";
@@ -4657,8 +4637,17 @@ function getSessTimerFmt(){
 // WIRE UP ALL STATIC BUTTONS
 document.getElementById("nav-home").onclick=function(){setPage("home");};
 document.getElementById("nav-log").onclick=function(){setPage("log");};
-document.getElementById("nav-report").onclick=function(){setPage("report");};
 document.getElementById("nav-config").onclick=function(){setPage("config");};
+document.querySelectorAll("[data-go-page]").forEach(function(button){
+  button.onclick=function(){
+    var destination=button.dataset.goPage;
+    setPage(destination);
+    window.scrollTo(0,0);
+    var page=document.getElementById("page-"+destination);
+    var target=page.querySelector('[aria-current="true"], .subpage-heading, [data-go-page="proto"]');
+    if(target)target.focus({preventScroll:true});
+  };
+});
 document.getElementById("gym-row").onclick=function(){
   gymOn=!gymOn;
   applyGym();
@@ -4674,7 +4663,7 @@ document.getElementById("gym-row").onclick=function(){
   }
   renderDashTreino();
 };
-document.getElementById("cardio-row").onclick=function(){cardioOn=!cardioOn;applyCardio();saveDraft();};
+document.getElementById("cardio-row").onclick=function(){cardioOn=!cardioOn;applyCardio();saveDraft();renderDashTreino();};
 document.getElementById("notes").addEventListener("input",saveDraft);
 document.getElementById("date-picker").addEventListener("change",saveDraft);
 document.getElementById("save-btn").onclick=saveTreino;
@@ -4742,20 +4731,11 @@ document.getElementById("clear-history-form").onsubmit=async function(event){
 };
 
 document.getElementById("btn-close-summary").onclick=function(){document.getElementById("summary-modal").className="conf-bg";};
-document.getElementById("btn-print-summary").onclick=function(){
-  // Hide buttons temporarily for clean print
-  var btns=document.querySelector("#summary-modal .conf-bg > div > div:last-of-type");
-  document.getElementById("summary-modal").className="conf-bg show";
-  window.print();
-};
-document.getElementById("btn-pdf").onclick=function(){window.print();};
 (function(){var b=document.getElementById("btn-evolution");if(b)b.onclick=openEvolution;})();
 (function(){var b=document.getElementById("btn-close-evolution");if(b)b.onclick=function(){document.getElementById("evolution-modal").className="modal-bg";};})();
 (function(){var b=document.getElementById("btn-close-evolution2");if(b)b.onclick=function(){document.getElementById("evolution-modal").className="modal-bg";};})();
-(function(){var b=document.getElementById("btn-share-evolution");if(b)b.onclick=function(){window.print();};})();
 (function(){var b=document.getElementById("evolution-modal");if(b)b.onclick=function(e){if(e.target===this)this.className="modal-bg";};})();
 document.getElementById("rt-week").onclick=function(){setRTab("week");};
-document.getElementById("rt-weight").onclick=function(){setRTab("weight");};
 document.getElementById("rt-month").onclick=function(){setRTab("month");};
 document.getElementById("rt-year").onclick=function(){setRTab("year");};
 document.getElementById("btn-new-cat").onclick=function(){openCatModal(null);};
@@ -4770,7 +4750,6 @@ document.getElementById("ex-hist-modal").onclick=function(e){if(e.target===this)
 document.getElementById("btn-close-ficha").onclick=function(){document.getElementById("ficha-modal").className="modal-bg";};
 document.getElementById("btn-close-ficha2").onclick=function(){document.getElementById("ficha-modal").className="modal-bg";};
 document.getElementById("ficha-modal").onclick=function(e){if(e.target===this)document.getElementById("ficha-modal").className="modal-bg";};
-document.getElementById("btn-share-ficha").onclick=function(){window.print();};
 document.getElementById("btn-new-lib").onclick=openLibModal;
 document.getElementById("btn-close-cat").onclick=closeCatModal;
 document.getElementById("btn-open-lib").onclick=openLibPicker;
@@ -4790,7 +4769,6 @@ document.getElementById("date-picker").onchange=function(){var v=this.value;if(!
 applyTheme(curTheme);
 setPage("home");
 setRTab("week");
-showSuggestionBanner();
 registerSW();
 try{scheduleItemNotifs();}catch(e){}
 // Try to restore Google Drive session automatically
@@ -5151,7 +5129,7 @@ function handleToggleDoseWithNote(itemId, dateStr, btn, card, isCycleItem, cycle
     }
   }
   saveProtoData();
-  renderDashProto();
+  
   renderProto();
   if(gdConnected)setTimeout(gdAutoBackup,2000);
 }
@@ -5198,14 +5176,12 @@ document.getElementById("btn-delete-proto-item").onclick = function(){
   if(activeItemCycle(item.id)){alert("Conclua ou encerre o ciclo ativo antes de excluir o item.");return;}
   if(!confirm("Excluir este item da rotina? Os registros anteriores ficarão no histórico."))return;
   protoItems=protoItems.filter(function(entry){return entry.id!==item.id;});
-  saveProtoData();closeProtoItemModal();renderProto();renderDashProto();
+  saveProtoData();closeProtoItemModal();renderProto();
 };
 document.getElementById("btn-close-cycle").onclick = closeCycleModal;
 document.getElementById("btn-save-cycle").onclick = saveCycle;
 document.getElementById("proto-item-modal").onclick = function(e){if(e.target===this)closeProtoItemModal();};
 document.getElementById("proto-cycle-modal").onclick = function(e){if(e.target===this)closeCycleModal();};
-document.getElementById("nav-proto").onclick = function(){setPage("proto");};
-(function(){var b=document.getElementById("nav-nutri");if(b)b.onclick=function(){setPage("nutri");};})();
 (function(){var b=document.getElementById("btn-new-program");if(b)b.onclick=function(){openProgramModal(null);};})();
 (function(){var b=document.getElementById("btn-close-lib-edit");if(b)b.onclick=function(){document.getElementById("lib-edit-modal").className="modal-bg";};})();
 (function(){var b=document.getElementById("btn-save-lib-edit");if(b)b.onclick=saveLibEdit;})();
@@ -5731,7 +5707,6 @@ function renderDashboard(){
   try{renderDashDate();renderWeekStats();}catch(e){}
   try{renderDashWeekSummary();}catch(e){}
   try{renderDashTreino();}catch(e){}
-  try{renderDashProto();}catch(e){}
   try{renderDashLast();}catch(e){}
 }
 
@@ -5780,7 +5755,7 @@ function setCardioWeeklyGoal(value){
 function renderCardioWeek(week){
   var panel=document.getElementById("cardio-week-panel");
   panel.replaceChildren();
-  panel.style.cssText="padding:14px;margin:0 0 20px";
+  panel.style.cssText="padding:14px;margin:0";
   var heading=document.createElement("h2");heading.className="section-heading";heading.textContent="Cardio semanal";
   var range=document.createElement("p");range.className="personal-status";range.textContent=fmtD(week.start)+" a "+fmtD(week.end);
   var summary=document.createElement("p");summary.id="cardio-week-progress";
@@ -5823,7 +5798,7 @@ function renderWeekStats(){
   },0);
   var el=document.getElementById("week-stats");
   el.replaceChildren();
-  [["Treinos na semana",weekLogs.length],["Séries concluídas",series],["Cardio na semana",week.minutes+" min"]].forEach(function(stat){
+  [["Treinos na semana",weekLogs.length],["Séries concluídas",series]].forEach(function(stat){
     var card=document.createElement("div");
     card.className="week-stat";
     var label=document.createElement("span");
@@ -5858,56 +5833,17 @@ function renderDashTreino(){
     var target=document.getElementById(curCatId?"workout-section":"gym-card");
     target.scrollIntoView({behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"instant":"smooth",block:"start"});
   };
-  card.append(label,title,desc,btn);
+  var actions=document.createElement("div");actions.className="action-row";
+  var cardio=document.createElement("button");cardio.className="xbtn hero-cardio";
+  cardio.textContent=cardioOn?"Voltar ao cardio":"Registrar cardio";
+  cardio.onclick=function(){
+    if(!cardioOn)document.getElementById("cardio-row").click();
+    document.getElementById("cardio-row").focus({preventScroll:true});
+    document.getElementById("cardio-card").scrollIntoView({behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"instant":"smooth",block:"start"});
+  };
+  actions.append(btn,cardio);
+  card.append(label,title,desc,actions);
   el.replaceChildren(card);
-}
-
-function renderDashProto(){
-  var el = document.getElementById("dash-proto");
-  if(!el) return;
-  el.innerHTML = "";
-  var now = new Date();
-  var dow = now.getDay();
-  var todayStr = today();
-  var todayItems=protoItems.filter(function(item){
-    return routineDue(item,todayStr)||protoDoses.some(function(dose){return dose.itemId===item.id&&dose.date===todayStr;});
-  });
-  if(!todayItems.length) return;
-  var wrap = document.createElement("div");
-  wrap.style.cssText = "background:linear-gradient(145deg,var(--bg2),var(--bg3));border:1px solid rgba(255,255,255,0.06);border-radius:14px;overflow:hidden";
-  var hdr2 = document.createElement("div");
-  hdr2.style.cssText = "padding:10px 14px;border-bottom:1px solid rgba(255,255,255,0.04);display:flex;justify-content:space-between;align-items:center";
-  var taken=0;
-  for(var tki=0;tki<todayItems.length;tki++){
-    for(var tkj=0;tkj<protoDoses.length;tkj++){if(protoDoses[tkj].itemId===todayItems[tki].id&&protoDoses[tkj].date===todayStr){taken++;break;}}
-  }
-  hdr2.innerHTML = "<div style='font-size:9px;color:#555;letter-spacing:1.5px;font-weight:600'>PROTOCOLO HOJE</div><div style='font-size:10px;font-weight:700;color:"+(taken===todayItems.length?"#00D68F":"#FF9F0A")+"'>"+taken+"/"+todayItems.length+"</div>";
-  wrap.appendChild(hdr2);
-  var maxShow2 = Math.min(4, todayItems.length);
-  for(var i=0;i<maxShow2;i++){
-    var it2 = todayItems[i];
-    var isTaken = false;
-    for(var j=0;j<protoDoses.length;j++){if(protoDoses[j].itemId===it2.id&&protoDoses[j].date===todayStr){isTaken=true;break;}}
-    var row = document.createElement("div");
-    row.style.cssText = "display:flex;align-items:center;gap:10px;padding:8px 14px;border-bottom:1px solid rgba(255,255,255,0.03)"+(i===maxShow2-1&&todayItems.length<=4?";border-bottom:none":"");
-    var dot = document.createElement("div");
-    dot.style.cssText = "width:8px;height:8px;border-radius:50%;flex-shrink:0;background:"+(isTaken?"#00D68F":"rgba(255,255,255,0.12)");
-    var name2 = document.createElement("div");
-    name2.style.flex = "1";
-    name2.innerHTML = "<span style='font-size:11px;color:"+(isTaken?"#666":"#CCC")+";font-weight:600;text-decoration:"+(isTaken?"line-through":"none")+"'>"+esc(it2.name)+"</span>";
-    var dose2 = document.createElement("span");
-    dose2.style.cssText = "font-size:10px;color:#444;font-weight:600";
-    dose2.textContent = it2.dose+" "+it2.unit;
-    row.appendChild(dot);row.appendChild(name2);row.appendChild(dose2);
-    wrap.appendChild(row);
-  }
-  if(todayItems.length > maxShow2){
-    var moreRow = document.createElement("div");
-    moreRow.style.cssText = "padding:7px 14px;font-size:9px;color:#444;text-align:center";
-    moreRow.textContent = "+" + (todayItems.length-maxShow2) + " itens no PROTOCOLO";
-    wrap.appendChild(moreRow);
-  }
-  el.appendChild(wrap);
 }
 
 function renderDashLast(){
@@ -5954,7 +5890,12 @@ function renderDashLast(){
 }
 
 // -- NUTRITION ----------------------------------------------------------------
+document.getElementById("weight-report-details").addEventListener("toggle",function(){
+  if(this.open)buildWeightReport();
+});
+
 function renderNutri(){
+  if(document.getElementById("weight-report-details").open)buildWeightReport();
   renderWater();
   renderMeals();
   renderWaterMiniChart();
@@ -6509,6 +6450,7 @@ function saveWeight(){
   sls("forge_weights", weightLog);
   updWeightCard();
   renderWeightMiniChart();
+  if(document.getElementById("weight-report-details").open)buildWeightReport();
   setTimeout(function(){gdAutoBackup();}, 2000);
   if(inp) inp.value="";
 }
@@ -6903,7 +6845,7 @@ function saveProtoItem(){
   } else {
     protoItems.push({id:"pi_"+Date.now(),name:name,dose:dose,unit:unit,freq:piFreq,days:piDays.slice(),time:piTime,cycleId:cycleId,interval:interval,notifH:notifH,notifM:notifM,stock:stock,stockAlert:stockAlert,createdOn:today()});
   }
-  saveProtoData();closeProtoItemModal();renderProto();renderDashProto();
+  saveProtoData();closeProtoItemModal();renderProto();
 }
 
 // -- CYCLE MODAL ---------------------------------------------------------------
@@ -7139,9 +7081,9 @@ function getNotifMessage(){
   var cid = schedule[String(d)];
   var cat = cid ? gC(cid) : null;
   if(cat){
-    return {title:"FORGE - Hora de treinar!", body:"Hoje e dia de " + cat.name + " - bora!"};
+    return {title:"Olympo - Hora de treinar!", body:"Hoje e dia de " + cat.name + " - bora!"};
   }
-  return {title:"FORGE - Hora de treinar!", body:"Nao esqueca de registrar seu treino hoje!"};
+  return {title:"Olympo - Hora de treinar!", body:"Nao esqueca de registrar seu treino hoje!"};
 }
 
 function routineNotificationPermission(){
@@ -7176,7 +7118,7 @@ function scheduleItemNotifs(now){
   status.textContent="Lembrete da Rotina: "+due.map(function(item){return item.name;}).join(", ");
   status.hidden=false;
   if(swReg&&"Notification" in window&&Notification.permission==="granted"){
-    swReg.showNotification("FORGE · Rotina",{body:"Você tem um lembrete na aba Rotina."}).catch(function(){});
+    swReg.showNotification("Olympo · Rotina",{body:"Você tem um lembrete na aba Rotina."}).catch(function(){});
   }
 }
 setInterval(scheduleItemNotifs,15000);
