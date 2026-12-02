@@ -382,6 +382,7 @@ body:not(.theme-light) :is(.page,.modal-sh) [style*="color:#333"]{color:var(--te
     <div id="dash-last"></div>
     <div id="dash-proto"></div>
   </div>
+  <section id="cardio-week-panel" class="cfg-sec" aria-label="Meta semanal de cardio"></section>
   <section id="home-entry" aria-labelledby="entry-title">
     <h2 class="section-heading" id="entry-title">Registrar atividade</h2>
   <div class="date-card">
@@ -1309,6 +1310,7 @@ var cats=gls("t5_cats",DEFCATS);
 var lib=gls("t5_lib",DEFLIB);
 var logs=gls("t5_logs",[]);
 var clogs=gls("t5_cardio",[]);
+var cardioWeeklyGoal=gls("forge_cardio_weekly_goal",0);
 // schedule: {0:catId, 1:catId, ...} 0=Dom,1=Seg,...6=Sab
 var schedule=gls("t5_schedule",{});
 // MULTI-PROGRAM SYSTEM
@@ -1819,22 +1821,27 @@ function showWorkout(){
       // Use last session's set count if available, else category default
       var previous=previousExerciseLog(ce,null,workSet)||previousExerciseLog(ce);
       var lastSets=previous?previous.sets[ce.id].length:0;
-      var setCount=lastSets>0?lastSets:(ce.sets||3);
-      sessExercises.push({id:ce.id,name:ce.name,sets:setCount,reps:ce.reps,repsMax:ce.repsMax,dw:ce.dw,type:ce.type||"carga",time:ce.time||60,temp:false});
+      var setCount=ce.seriesPlan?(ce.sets||3):(lastSets>0?lastSets:(ce.sets||3));
+      sessExercises.push({id:ce.id,name:ce.name,sets:setCount,reps:ce.reps,repsMax:ce.repsMax,seriesPlan:ce.seriesPlan,dw:ce.dw,type:ce.type||"carga",time:ce.time||60,temp:false});
     }
   }
   for(var j=0;j<sessExercises.length;j++){
     var ex=sessExercises[j];
     if(sessData[ex.id])continue;
     var arr=[],ns=ex.sets||3;
+    var kinds=plannedSetKinds(ex,ns);
     var prior=previousExerciseLog(ex,null,workSet)||previousExerciseLog(ex);
     var planned=plannedLoad(ex,prior);
-    for(var s=0;s<ns;s++){
+    for(var s=0;s<kinds.length;s++){
+      var kind=kinds[s];
       var lw=ex.dw||0,lr=(ex.type==="tempo"?(ex.time||60):(ex.reps||10));
-      var priorSet=prior&&prior.sets[ex.id][s];
+      var priorSet=ex.seriesPlan
+        ? previousSetOfKind(ex,kind,kinds.slice(0,s).filter(function(entry){return entry===kind;}).length)?.set
+        : prior&&prior.sets[ex.id][s];
+      if(ex.seriesPlan&&kind!=="work"&&!priorSet&&ex.type==="carga")lw=0;
       if(recordedSet(priorSet)){lw=Number(priorSet.weight)||0;if(!priorSet.blocks)lr=Number(priorSet.reps);}
-      if(planned!==null){lw=planned;lr=repRange(ex).min;}
-      arr.push({weight:lw,reps:lr,done:false});
+      if(planned!==null&&kind==="work"){lw=planned;lr=repRange(ex).min;}
+      arr.push({weight:lw,reps:lr,done:false,kind:kind});
     }
     sessData[ex.id]=arr;
   }
@@ -2156,7 +2163,7 @@ function renderCardioBody(body){
   var w=document.createElement("div");w.style.cssText="border-top:1px solid "+ac+"22;padding:11px 13px";
   var tl=document.createElement("div");tl.className="slabel";tl.textContent="MODALIDADE";w.appendChild(tl);
   var tr=document.createElement("div");tr.style.cssText="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:10px";
-  var types=["Esteira","Bicicleta","Eliptico","Remo","Pular Corda","Outro"];
+  var types=["Esteira","Escada","Bicicleta","Eliptico","Remo","Pular Corda","Outro"];
   for(var i=0;i<types.length;i++){
     (function(t){
       var b=document.createElement("button");b.textContent=t;
@@ -2227,6 +2234,20 @@ function guidedSet(){
   return null;
 }
 
+function seriesPlanCount(value,fallback){
+  return Number.isInteger(value)&&value>=0&&value<=5?value:fallback;
+}
+
+function plannedSetKinds(ex,workCount){
+  var plan=ex.seriesPlan;
+  if(!plan)return Array(workCount).fill("work");
+  return [
+    ...Array(plan.mode==="SA"?seriesPlanCount(plan.warmup,1):0).fill("warmup"),
+    ...Array(seriesPlanCount(plan.adjustment,1)).fill("adjustment"),
+    ...Array(workCount).fill("work")
+  ];
+}
+
 var setKindLabels={warmup:"Aquecimento",adjustment:"Ajuste",work:"Trabalho",skipped:"Pulada"};
 var restByKind={warmup:30,adjustment:60,work:120,skipped:0};
 
@@ -2279,7 +2300,23 @@ function previousExerciseLog(ex,excluded,hasSet){
   return best;
 }
 
+function previousSetOfKind(ex,kind,ordinal){
+  var log=previousExerciseLog(ex,null,function(set){
+    return recordedSet(set)&&setKind(set)===kind;
+  });
+  if(!log)return null;
+  var sets=log.sets[ex.id];
+  var index=sets.map(function(set,i){return set&&setKind(set)===kind?i:-1;}).filter(function(i){return i>=0;})[ordinal];
+  return recordedSet(sets[index])?{date:log.date,set:sets[index],index:index}:null;
+}
+
 function previousSet(ex,index){
+  var session=sessData[ex.id]||[];
+  if(ex.seriesPlan&&session[index]){
+    var kind=setKind(session[index]);
+    var ordinal=session.slice(0,index).filter(function(set){return setKind(set)===kind;}).length;
+    return previousSetOfKind(ex,kind,ordinal);
+  }
   var log=previousExerciseLog(ex);
   if(!log)return null;
   var sets=log.sets[ex.id];
@@ -2393,7 +2430,7 @@ function renderExerciseProgress(panel,current){
   if(planned!==null)line("Carga planejada para esta sessão: "+planned.toLocaleString("pt-BR")+" kg.");
   if(eligible&&planned===null){
     line("Você alcançou "+range.max+" reps em todas as séries da última sessão com "+base.toLocaleString("pt-BR")+" kg.");
-    if(!(sessData[ex.id]||[]).some(function(set){return set.done||set.blocks;})){
+    if(!(sessData[ex.id]||[]).some(function(set){return setKind(set)==="work"&&(set.done||set.blocks);})){
       var form=document.createElement("form");
       var label=document.createElement("label");
       label.textContent="Nova carga (kg)";
@@ -2419,7 +2456,7 @@ function renderExerciseProgress(panel,current){
         template.nextLoad={source:log.id,weight:weight};
         sls("t5_cats",cats);
         fsScheduleSave();
-        sessData[ex.id].forEach(function(set){set.weight=weight;set.reps=range.min;});
+        sessData[ex.id].forEach(function(set){if(setKind(set)==="work"){set.weight=weight;set.reps=range.min;}});
         showWorkout();
         saveDraft();
         document.getElementById("guide-complete").focus({preventScroll:true});
@@ -2725,7 +2762,7 @@ function saveTreino(){
     sls("t5_logs",logs);
   }
   if(cardioOn){
-    lastCardio={id:Date.now()+1,date:dt,catId:gymOn?curCatId:"cardio",type:cType,duration:cDur,intensity:cInt};
+    lastCardio={id:Date.now()+1,date:dt,catId:gymOn?curCatId:"cardio",workoutId:lastLog?.id,type:cType,duration:cDur,intensity:cInt};
     clogs.push(lastCardio);
     sls("t5_cardio",clogs);
   }
@@ -3077,7 +3114,7 @@ function renderLog(){
   }
 }
 function exportData(){
-  var data={version:2,exportDate:today(),cats:cats,lib:lib,logs:logs,cardio:clogs,protoItems:protoItems,protoCycles:protoCycles,protoDoses:protoDoses,protoConcluded:protoConcluded,weightLog:weightLog,antroLog:antroLog,bodyProfile:bodyProfile,meals:meals,mealChecks:mealChecks,waterLog:waterLog,waterGoal:waterGoal,waterHistory:waterHistory,schedule:schedule,programs:programs,theme:curTheme,exerciseRest:restByExercise};
+  var data={version:2,exportDate:today(),cats:cats,lib:lib,logs:logs,cardio:clogs,cardioWeeklyGoal:cardioWeeklyGoal,protoItems:protoItems,protoCycles:protoCycles,protoDoses:protoDoses,protoConcluded:protoConcluded,weightLog:weightLog,antroLog:antroLog,bodyProfile:bodyProfile,meals:meals,mealChecks:mealChecks,waterLog:waterLog,waterGoal:waterGoal,waterHistory:waterHistory,schedule:schedule,programs:programs,theme:curTheme,exerciseRest:restByExercise};
   var json=JSON.stringify(data,null,2);
   var uri=URL.createObjectURL(new Blob([json],{type:"application/json"}));
   var a=document.createElement("a");a.setAttribute("href",uri);a.setAttribute("download","treino-backup-"+today()+".json");document.body.appendChild(a);a.click();a.remove();
@@ -3100,6 +3137,7 @@ function importData(inp){
       }
       if(!confirm("Restaurar este backup e substituir os registros atuais pelas informações do arquivo?"))return;
       cats=data.cats||cats;lib=data.lib||lib;logs=data.logs||[];clogs=data.cardio||[];
+      if(data.cardioWeeklyGoal!==undefined)setCardioWeeklyGoal(data.cardioWeeklyGoal);
       if(data.protoItems)protoItems=data.protoItems;
       if(data.protoCycles)protoCycles=data.protoCycles;
       if(data.protoDoses)protoDoses=data.protoDoses;
@@ -4164,7 +4202,7 @@ function duplicateCat(catId){
   var newEx=[];
   for(var i=0;i<cat.exercises.length;i++){
     var e=cat.exercises[i];
-    newEx.push({id:"ex_"+Date.now()+"_"+i,name:e.name,dw:e.dw||0,sets:e.sets||3,reps:e.reps||10,repsMax:e.repsMax,type:e.type||"carga",time:e.time||60});
+    newEx.push({id:"ex_"+Date.now()+"_"+i,name:e.name,dw:e.dw||0,sets:e.sets||3,reps:e.reps||10,repsMax:e.repsMax,seriesPlan:e.seriesPlan?{...e.seriesPlan}:undefined,type:e.type||"carga",time:e.time||60});
   }
   // Find a color not too similar - just reuse for now
   var newCat={id:"cat_"+Date.now(),name:cat.name+" (copia)",color:cat.color,exercises:newEx};
@@ -4204,7 +4242,7 @@ function renderCatCfg(){
 
 function openCatModal(id){
   editCatId=id||null;
-  if(id){var cat=gC(id);if(!cat)return;document.getElementById("cat-modal-title").textContent="Editar Categoria";document.getElementById("cat-name-inp").value=cat.name;catColor=cat.color;catExList=[];for(var i=0;i<cat.exercises.length;i++){var e=cat.exercises[i];catExList.push({id:e.id,name:e.name,dw:e.dw||0,sets:e.sets||3,reps:e.reps||10,repsMax:e.repsMax,nextLoad:e.nextLoad,type:e.type||"carga",time:e.time||60});}}
+  if(id){var cat=gC(id);if(!cat)return;document.getElementById("cat-modal-title").textContent="Editar Categoria";document.getElementById("cat-name-inp").value=cat.name;catColor=cat.color;catExList=[];for(var i=0;i<cat.exercises.length;i++){var e=cat.exercises[i];catExList.push({id:e.id,name:e.name,dw:e.dw||0,sets:e.sets||3,reps:e.reps||10,repsMax:e.repsMax,seriesPlan:e.seriesPlan?{...e.seriesPlan}:undefined,nextLoad:e.nextLoad,type:e.type||"carga",time:e.time||60});}}
   else{document.getElementById("cat-modal-title").textContent="Nova Categoria";document.getElementById("cat-name-inp").value="";catColor=COLORS[0];catExList=[];}
   renderColorPicker();renderCatExList();
   document.getElementById("cat-modal").className="modal-bg show";
@@ -4247,6 +4285,33 @@ function renderCatExList(){
         typeRow.appendChild(tb);
       });
       item.appendChild(typeRow);
+      var plan=ex.seriesPlan;
+      var planRow=document.createElement("div");planRow.className="rep-range";
+      planRow.style.marginBottom="8px";
+      var planLabel=document.createElement("label");planLabel.textContent="Plano de séries ";
+      var select=document.createElement("select");select.className="tinp";
+      [["manual","Livre"],["SA","SA · Com aquecimento"],["ST","ST · Trabalho"]].forEach(function(entry){
+        var option=document.createElement("option");option.value=entry[0];option.textContent=entry[1];select.appendChild(option);
+      });
+      select.setAttribute("aria-label","Plano de séries de "+ex.name);
+      select.value=plan?.mode||"manual";
+      select.onchange=function(){
+        if(select.value==="manual")delete ex.seriesPlan;
+        else ex.seriesPlan={mode:select.value,warmup:plan?.warmup??1,adjustment:plan?.adjustment??1};
+        renderCatExList();
+      };
+      planLabel.appendChild(select);planRow.appendChild(planLabel);
+      if(plan){
+        var fields=plan.mode==="SA"?[["warmup","Aquecimento",1],["adjustment","Ajuste",0]]:[["adjustment","Ajuste",0]];
+        fields.forEach(function(field){
+          var label=document.createElement("label");label.textContent=field[1];
+          var input=document.createElement("input");input.type="number";input.className="set-inp";input.min=field[2];input.max=5;input.step=1;input.required=true;
+          input.value=plan[field[0]]??1;
+          input.oninput=function(){plan[field[0]]=input.value===""?null:Number(input.value);};
+          label.appendChild(input);planRow.appendChild(label);
+        });
+      }
+      item.appendChild(planRow);
       var fr=document.createElement("div");fr.style.cssText="display:flex;gap:8px;align-items:center;flex-wrap:wrap";
       // Weight field - only for carga type
       var ww=document.createElement("div");ww.style.cssText="display:flex;align-items:center;gap:3px";
@@ -4257,7 +4322,7 @@ function renderCatExList(){
         ww.appendChild(wl2);ww.appendChild(wi);ww.appendChild(wu);
       }
       var sw2=document.createElement("div");sw2.style.cssText="display:flex;align-items:center;gap:4px";
-      var sl2=document.createElement("span");sl2.style.cssText="font-size:9px;color:#555";sl2.textContent="Series:";
+      var sl2=document.createElement("span");sl2.style.cssText="font-size:9px;color:#555";sl2.textContent=plan?"Séries de trabalho:":"Séries:";
       var sm2=document.createElement("button");sm2.className="sbtn";sm2.textContent="-";
       var sv2=document.createElement("span");sv2.style.cssText="font-size:13px;font-weight:700;color:#E8E8F0;min-width:18px;text-align:center";sv2.textContent=String(ex.sets||3);
       var sp2=document.createElement("button");sp2.className="sbtn";sp2.textContent="+";
@@ -4295,6 +4360,12 @@ function addCatExCustom(){var inp=document.getElementById("cat-ex-inp");var name
 
 function saveCat(){
   var name=document.getElementById("cat-name-inp").value.trim();if(!name){alert("Coloque um nome.");return;}
+  var invalidPlan=catExList.find(function(ex){
+    var plan=ex.seriesPlan;
+    return plan&&(seriesPlanCount(plan.adjustment,-1)<0||
+      (plan.mode==="SA"&&seriesPlanCount(plan.warmup,-1)<1));
+  });
+  if(invalidPlan){alert("Revise as quantidades de preparação de "+invalidPlan.name+".");return;}
   var invalid=catExList.find(function(ex){
     if(ex.type==="tempo")return false;
     var min=ex.reps??10,max=ex.repsMax??min;
@@ -4844,7 +4915,7 @@ function gdAutoBackup(){
     version:1,
     exportDate:today(),
     cats:cats,lib:lib,logs:logs,
-    cardio:clogs,
+    cardio:clogs,cardioWeeklyGoal:cardioWeeklyGoal,
     protoItems:protoItems,
     protoCycles:protoCycles,
     protoDoses:protoDoses,
@@ -4895,7 +4966,7 @@ function gdSave(){
   if(!gdToken){alert("Conecte ao Google Drive primeiro.");return;}
   var status = document.getElementById("gdrive-status");
   if(status){status.textContent = "Salvando...";status.style.color = "#FF9F0A";}
-  var data = {version:1,exportDate:today(),cats:cats,lib:lib,logs:logs,cardio:clogs,protoItems:protoItems,protoCycles:protoCycles,protoDoses:protoDoses,protoConcluded:protoConcluded,weightLog:weightLog,antroLog:antroLog,bodyProfile:bodyProfile,meals:meals,mealChecks:mealChecks,waterLog:waterLog,waterGoal:waterGoal,waterHistory:waterHistory,schedule:schedule,theme:curTheme};
+  var data = {version:1,exportDate:today(),cats:cats,lib:lib,logs:logs,cardio:clogs,cardioWeeklyGoal:cardioWeeklyGoal,protoItems:protoItems,protoCycles:protoCycles,protoDoses:protoDoses,protoConcluded:protoConcluded,weightLog:weightLog,antroLog:antroLog,bodyProfile:bodyProfile,meals:meals,mealChecks:mealChecks,waterLog:waterLog,waterGoal:waterGoal,waterHistory:waterHistory,schedule:schedule,theme:curTheme};
   var json = JSON.stringify(data);
   // Check if file exists first
   fetch("https://www.googleapis.com/drive/v3/files?spaces=appDataFolder&q=name%3D%27" + GD_FILE_NAME + "%27&fields=files(id,name)", {
@@ -4958,6 +5029,7 @@ function gdLoad(){
       lib = data.lib || lib;
       logs = data.logs || [];
       clogs = data.cardio || [];
+      if(data.cardioWeeklyGoal!==undefined)setCardioWeeklyGoal(data.cardioWeeklyGoal);
       if(data.protoItems) protoItems=data.protoItems;
       if(data.protoCycles) protoCycles=data.protoCycles;
       if(data.protoDoses) protoDoses=data.protoDoses;
@@ -5337,7 +5409,7 @@ function fbLogout(){
 // ---- FIRESTORE SYNC ----
 function fsCollectData(){
   return {
-    treino: {cats:cats,lib:lib,logs:logs,cardio:clogs,schedule:schedule,theme:curTheme,programs:programs,exerciseRest:restByExercise,consentVersion:CONSENT_VERSION,consentDate:(function(){try{return forgeStorage.getItem("forge_consent_date")||null;}catch(e){return null;}})()},
+    treino: {cats:cats,lib:lib,logs:logs,cardio:clogs,cardioWeeklyGoal:cardioWeeklyGoal,schedule:schedule,theme:curTheme,programs:programs,exerciseRest:restByExercise,consentVersion:CONSENT_VERSION,consentDate:(function(){try{return forgeStorage.getItem("forge_consent_date")||null;}catch(e){return null;}})()},
     proto: {protoItems:protoItems,protoCycles:protoCycles,protoDoses:protoDoses,protoConcluded:protoConcluded},
     nutri: {meals:meals,mealChecks:mealChecks,waterLog:waterLog,waterGoal:waterGoal,waterHistory:waterHistory,antroLog:antroLog,weightLog:weightLog,bodyProfile:bodyProfile}
   };
@@ -5377,6 +5449,7 @@ function fsApplyTreino(d){
   if(d.lib){lib=d.lib;sls("t5_lib",lib);}
   if(d.logs){logs=d.logs;sls("t5_logs",logs);}
   if(d.cardio){clogs=d.cardio;sls("t5_cardio",clogs);}
+  if(d.cardioWeeklyGoal!==undefined)setCardioWeeklyGoal(d.cardioWeeklyGoal);
   if(d.schedule){schedule=d.schedule;sls("t5_schedule",schedule);}
   if(d.programs){programs=d.programs;sls("forge_programs",programs);syncScheduleFromProgram();}
   if(d.theme){curTheme=d.theme;sls("t5_theme",curTheme);applyTheme(curTheme);}
@@ -5642,13 +5715,66 @@ function renderDashDate(){
   document.getElementById("dash-date").textContent=new Intl.DateTimeFormat("pt-BR",{dateStyle:"full"}).format(new Date());
 }
 
+function cardioWeek(now){
+  var start=aD(now,-((pLD(now).getDay()+6)%7));
+  var minutes=0, byType=new Map();
+  clogs.forEach(function(entry){
+    var amount=Number(entry.duration);
+    if(entry.date<start||entry.date>now||!Number.isFinite(amount)||amount<=0)return;
+    var type=entry.type||"Outro";
+    minutes+=amount;
+    byType.set(type,(byType.get(type)||0)+amount);
+  });
+  return {start:start,end:aD(start,6),minutes:minutes,byType:byType};
+}
+
+function setCardioWeeklyGoal(value){
+  var number=Number(value);
+  if(!Number.isInteger(number)||number<0||number>10080)return false;
+  cardioWeeklyGoal=number;
+  sls("forge_cardio_weekly_goal",number);
+  return true;
+}
+
+function renderCardioWeek(week){
+  var panel=document.getElementById("cardio-week-panel");
+  panel.replaceChildren();
+  panel.style.cssText="padding:14px;margin:0 0 20px";
+  var heading=document.createElement("h2");heading.className="section-heading";heading.textContent="Cardio semanal";
+  var range=document.createElement("p");range.className="personal-status";range.textContent=fmtD(week.start)+" a "+fmtD(week.end);
+  var summary=document.createElement("p");summary.id="cardio-week-progress";
+  summary.textContent=week.minutes+(cardioWeeklyGoal?" de "+cardioWeeklyGoal+" min · "+(week.minutes>=cardioWeeklyGoal?"Meta atingida":"Faltam "+(cardioWeeklyGoal-week.minutes)+" min"):" min nesta semana");
+  panel.append(heading,range,summary);
+  if(cardioWeeklyGoal){
+    var progress=document.createElement("progress");progress.max=cardioWeeklyGoal;progress.value=Math.min(week.minutes,cardioWeeklyGoal);
+    progress.style.cssText="width:100%;accent-color:var(--accent);margin:8px 0";
+    progress.setAttribute("aria-label","Progresso da meta de cardio");panel.appendChild(progress);
+  }
+  if(week.byType.size){
+    var detail=document.createElement("p");detail.className="personal-status";
+    detail.textContent=[...week.byType].map(function(entry){return entry[0]+" "+entry[1]+" min";}).join(" · ");
+    panel.appendChild(detail);
+  }
+  var form=document.createElement("form");form.className="guide-actions";
+  var label=document.createElement("label");label.className="guide-rest-setting";label.textContent="Meta semanal (min)";
+  label.style.flexWrap="wrap";
+  var input=document.createElement("input");input.type="number";input.className="tinp";input.style.cssText="width:82px";
+  input.min="0";input.max="10080";input.step="1";input.inputMode="numeric";input.placeholder="150";input.value=cardioWeeklyGoal||"";
+  var button=document.createElement("button");button.className="xbtn";button.textContent="Salvar meta";
+  form.onsubmit=function(event){
+    event.preventDefault();
+    if(setCardioWeeklyGoal(input.value)){fsScheduleSave();renderCardioWeek(week);}
+  };
+  var hint=document.createElement("small");hint.textContent="Deixe em branco para ficar sem meta.";hint.style.color="var(--text2)";
+  label.appendChild(input);form.append(label,button,hint);panel.appendChild(form);
+}
+
 function renderWeekStats(){
   var now=today();
-  var start=aD(now,-((new Date().getDay()+6)%7));
+  var week=cardioWeek(now);
+  var start=week.start;
   var weekLogs=logs.filter(function(log){return log.date>=start&&log.date<=now;});
-  var cardioMinutes=clogs.reduce(function(total,log){
-    return log.date>=start&&log.date<=now?total+(Number(log.duration)||0):total;
-  },0);
+  renderCardioWeek(week);
   var series=weekLogs.reduce(function(total,log){
     return total+Object.values(log.sets||{}).reduce(function(count,sets){
       return count+sets.filter(recordedSet).length;
@@ -5656,7 +5782,7 @@ function renderWeekStats(){
   },0);
   var el=document.getElementById("week-stats");
   el.replaceChildren();
-  [["Treinos na semana",weekLogs.length],["Séries concluídas",series],["Cardio na semana",cardioMinutes+" min"]].forEach(function(stat){
+  [["Treinos na semana",weekLogs.length],["Séries concluídas",series],["Cardio na semana",week.minutes+" min"]].forEach(function(stat){
     var card=document.createElement("div");
     card.className="week-stat";
     var label=document.createElement("span");
