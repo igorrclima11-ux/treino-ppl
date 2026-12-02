@@ -1821,7 +1821,7 @@ function showWorkout(){
       // Use last session's set count if available, else category default
       var previous=previousExerciseLog(ce,null,workSet)||previousExerciseLog(ce);
       var lastSets=previous?previous.sets[ce.id].length:0;
-      var setCount=ce.seriesPlan?(ce.sets||3):(lastSets>0?lastSets:(ce.sets||3));
+      var setCount=plannedWorkCount(ce)||(lastSets>0?lastSets:(ce.sets||3));
       sessExercises.push({id:ce.id,name:ce.name,sets:setCount,reps:ce.reps,repsMax:ce.repsMax,seriesPlan:ce.seriesPlan,dw:ce.dw,type:ce.type||"carga",time:ce.time||60,temp:false});
     }
   }
@@ -1841,7 +1841,7 @@ function showWorkout(){
       if(ex.seriesPlan&&kind!=="work"&&!priorSet&&ex.type==="carga")lw=0;
       if(recordedSet(priorSet)){lw=Number(priorSet.weight)||0;if(!priorSet.blocks)lr=Number(priorSet.reps);}
       if(planned!==null&&kind==="work"){lw=planned;lr=repRange(ex).min;}
-      arr.push({weight:lw,reps:lr,done:false,kind:kind});
+      arr.push({weight:lw,reps:lr,done:false,kind:kind,plannedKind:plannedWorkCount(ex)?kind:undefined});
     }
     sessData[ex.id]=arr;
   }
@@ -2039,7 +2039,16 @@ function mkExCard(ex,ac,exIdx){
     var active=(sessData[ex.id]||[]).find(function(set){return !set.done&&setKind(set)!=="skipped";});
     if(active)startTimer(restForSet(active)||restByKind[setKind(active)],true);
   };
-  cd.appendChild(bm);cd.appendChild(bl);cd.appendChild(bp);cd.appendChild(bt);
+  if(ex.seriesPlan?.mode==="SA"){
+    bm.setAttribute("aria-label","Remover ajuste pendente de "+ex.name);
+    bp.setAttribute("aria-label","Adicionar ajuste a "+ex.name);
+    bl.textContent="AJUSTES";
+    bm.disabled=!(sessData[ex.id]||[]).some(function(set){return setKind(set)==="adjustment"&&!set.done;});
+    cd.append(bm,bl,bp);
+  }else if(!plannedWorkCount(ex)){
+    cd.append(bm,bl,bp);
+  }
+  cd.appendChild(bt);
   hdr.appendChild(nd);hdr.appendChild(cd);card.appendChild(hdr);
   var ch=document.createElement("div");
   ch.style.cssText="display:flex;align-items:center;padding:6px 14px;border-bottom:1px solid rgba(255,255,255,0.04);background:rgba(0,0,0,0.2)";
@@ -2113,7 +2122,7 @@ function mkSetRow(ex,s,ac){
   var item=document.createElement("div");
   item.append(row,kindControl(sd,"Classificação da série "+(s+1)+" de "+ex.name,function(kind){
     changeSessionKind(sd,kind);
-  }));
+  },true));
 
   db.id="done_"+ex.id+"_"+s;
   wi.oninput=function(){updateSetInput(ex.id,s,"weight",wi);};
@@ -2138,7 +2147,19 @@ function updDots(exId){
 }
 
 function addSet(ex,ac){
+  if(ex.seriesPlan?.mode==="ST")return;
   if(!sessData[ex.id])sessData[ex.id]=[];
+  if(ex.seriesPlan?.mode==="SA"){
+    var sets=sessData[ex.id];
+    var ordinal=sets.filter(function(set){return (set.plannedKind||setKind(set))==="adjustment";}).length;
+    var prior=previousSetOfKind(ex,"adjustment",ordinal)?.set;
+    var firstWork=sets.findIndex(function(set){return (set.plannedKind||setKind(set))==="work";});
+    sets.splice(firstWork<0?sets.length:firstWork,0,{weight:Number(prior?.weight)||0,
+      reps:Number(prior?.reps)||(ex.type==="tempo"?(ex.time||60):(ex.reps||10)),
+      done:false,kind:"adjustment",plannedKind:"adjustment"});
+    showWorkout();saveDraft();
+    return;
+  }
   var prev=sessData[ex.id].length>0?sessData[ex.id][sessData[ex.id].length-1]:{weight:ex.dw||0,reps:ex.reps||10};
   sessData[ex.id].push({weight:prev.weight,reps:prev.reps,done:false});
   ex.sets=sessData[ex.id].length;
@@ -2149,6 +2170,13 @@ function addSet(ex,ac){
   saveDraft();
 }
 function rmSet(ex,ac){
+  if(ex.seriesPlan?.mode==="ST")return;
+  if(ex.seriesPlan?.mode==="SA"){
+    var sets=sessData[ex.id]||[];
+    var position=sets.findLastIndex(function(set){return setKind(set)==="adjustment"&&!set.done;});
+    if(position>=0){sets.splice(position,1);showWorkout();saveDraft();}
+    return;
+  }
   if(!sessData[ex.id]||sessData[ex.id].length<=1)return;
   sessData[ex.id].pop();ex.sets=sessData[ex.id].length;
   var old=document.getElementById("exc_"+ex.id);
@@ -2238,13 +2266,19 @@ function seriesPlanCount(value,fallback){
   return Number.isInteger(value)&&value>=0&&value<=5?value:fallback;
 }
 
+function plannedWorkCount(ex){
+  var mode=ex.seriesPlan?.mode;
+  return mode==="SA"?2:mode==="ST"?3:0;
+}
+
 function plannedSetKinds(ex,workCount){
   var plan=ex.seriesPlan;
-  if(!plan)return Array(workCount).fill("work");
+  if(!plannedWorkCount(ex))return Array(workCount).fill("work");
+  if(plan.mode==="ST")return ["work","work","work"];
   return [
-    ...Array(plan.mode==="SA"?seriesPlanCount(plan.warmup,1):0).fill("warmup"),
+    ...Array(Math.max(1,seriesPlanCount(plan.warmup,1))).fill("warmup"),
     ...Array(seriesPlanCount(plan.adjustment,1)).fill("adjustment"),
-    ...Array(workCount).fill("work")
+    ...Array(plannedWorkCount(ex)).fill("work")
   ];
 }
 
@@ -2258,14 +2292,16 @@ function restForSet(set){
   return exerciseRestOptions.includes(set.restOverride)?set.restOverride:restByKind[setKind(set)];
 }
 
-function kindControl(set,label,onChange){
+function kindControl(set,label,onChange,lockPlan){
   var wrap=document.createElement("div");
   wrap.className="series-kind-row";
   var field=document.createElement("label");
   field.textContent="Tipo de série ";
   var select=document.createElement("select");
   select.setAttribute("aria-label",label);
+  var planned=lockPlan?set.plannedKind:null;
   Object.entries(setKindLabels).forEach(function(entry){
+    if(planned&&entry[0]!==planned&&entry[0]!=="skipped")return;
     var option=document.createElement("option");
     option.value=entry[0];option.textContent=entry[1];
     select.appendChild(option);
@@ -2306,15 +2342,15 @@ function previousSetOfKind(ex,kind,ordinal){
   });
   if(!log)return null;
   var sets=log.sets[ex.id];
-  var index=sets.map(function(set,i){return set&&setKind(set)===kind?i:-1;}).filter(function(i){return i>=0;})[ordinal];
+  var index=sets.map(function(set,i){return set&&(set.plannedKind||setKind(set))===kind?i:-1;}).filter(function(i){return i>=0;})[ordinal];
   return recordedSet(sets[index])?{date:log.date,set:sets[index],index:index}:null;
 }
 
 function previousSet(ex,index){
   var session=sessData[ex.id]||[];
   if(ex.seriesPlan&&session[index]){
-    var kind=setKind(session[index]);
-    var ordinal=session.slice(0,index).filter(function(set){return setKind(set)===kind;}).length;
+    var kind=session[index].plannedKind||setKind(session[index]);
+    var ordinal=session.slice(0,index).filter(function(set){return (set.plannedKind||setKind(set))===kind;}).length;
     return previousSetOfKind(ex,kind,ordinal);
   }
   var log=previousExerciseLog(ex);
@@ -2368,8 +2404,8 @@ function progressSets(log,id){
 function qualifiesForProgression(ex,log,template){
   if(ex.type&&ex.type!=="carga")return false;
   var range=repRange(ex);
-  var sets=log.sets[ex.id].filter(function(set){return !["warmup","adjustment"].includes(setKind(set));});
-  return range.min<range.max&&sets.length>=(Number(template.sets)||3)&&sets.every(function(set){
+  var sets=log.sets[ex.id].filter(function(set){return !["warmup","adjustment"].includes(set.plannedKind||setKind(set));});
+  return range.min<range.max&&sets.length>=(plannedWorkCount(template)||Number(template.sets)||3)&&sets.every(function(set){
     return workSet(set)&&!set.blocks&&Number(set.reps)>=range.max&&Number(set.weight)===Number(sets[0].weight);
   });
 }
@@ -2649,7 +2685,7 @@ function renderGuidedSet(){
   var actions=panel.querySelector(".guide-actions");
   panel.insertBefore(kindControl(current.set,"Classificação da série atual",function(kind){
     changeSessionKind(current.set,kind);
-  }),fields);
+  },true),fields);
   var done=document.createElement("button");
   done.type="button";
   done.className="hero-action";
@@ -2689,6 +2725,12 @@ function renderGuidedSet(){
   };
   restLabel.appendChild(rest);
   actions.append(done,restLabel);
+  if(ex.seriesPlan?.mode==="SA"){
+    var adjustment=document.createElement("button");
+    adjustment.type="button";adjustment.className="xbtn";adjustment.textContent="+ Ajuste";
+    adjustment.onclick=function(){addSet(ex);};
+    actions.appendChild(adjustment);
+  }
   renderBlockEditor(panel,current);
   renderExerciseProgress(panel,current);
 }
@@ -2748,7 +2790,7 @@ function saveTreino(){
         var sessionSet=sessData[ex.id]&&sessData[ex.id][s];
         arr.push(sessionSet&&sessionSet.blocks
           ? {...sessionSet}
-          : {weight:wd,reps:rd,done:dn,kind:sessionSet?setKind(sessionSet):"work"});
+          : {weight:wd,reps:rd,done:dn,kind:sessionSet?setKind(sessionSet):"work",plannedKind:sessionSet?.plannedKind});
       }
       sd[ex.id]=arr;
       // Store name + temp flag for exercises (needed for temp exercises in reports)
@@ -4053,7 +4095,7 @@ function openFicha(catId){
 
     var setsDiv = document.createElement("div");
     setsDiv.style.cssText = "font-size:10px;color:#555;margin:0 10px;white-space:nowrap";
-    setsDiv.textContent = (ex.sets||3)+"x"+(ex.reps||10);
+    setsDiv.textContent = (plannedWorkCount(ex)||ex.sets||3)+"x"+(ex.reps||10)+(plannedWorkCount(ex)?" · "+ex.seriesPlan.mode:"");
 
     var wDiv = document.createElement("div");
     wDiv.style.cssText = "font-size:11px;font-weight:800;color:"+cat.color+";white-space:nowrap;min-width:44px;text-align:right";
@@ -4301,8 +4343,8 @@ function renderCatExList(){
         renderCatExList();
       };
       planLabel.appendChild(select);planRow.appendChild(planLabel);
-      if(plan){
-        var fields=plan.mode==="SA"?[["warmup","Aquecimento",1],["adjustment","Ajuste",0]]:[["adjustment","Ajuste",0]];
+      if(plan?.mode==="SA"){
+        var fields=[["warmup","Aquecimento",1],["adjustment","Ajuste",0]];
         fields.forEach(function(field){
           var label=document.createElement("label");label.textContent=field[1];
           var input=document.createElement("input");input.type="number";input.className="set-inp";input.min=field[2];input.max=5;input.step=1;input.required=true;
@@ -4324,11 +4366,11 @@ function renderCatExList(){
       var sw2=document.createElement("div");sw2.style.cssText="display:flex;align-items:center;gap:4px";
       var sl2=document.createElement("span");sl2.style.cssText="font-size:9px;color:#555";sl2.textContent=plan?"Séries de trabalho:":"Séries:";
       var sm2=document.createElement("button");sm2.className="sbtn";sm2.textContent="-";
-      var sv2=document.createElement("span");sv2.style.cssText="font-size:13px;font-weight:700;color:#E8E8F0;min-width:18px;text-align:center";sv2.textContent=String(ex.sets||3);
+      var sv2=document.createElement("span");sv2.style.cssText="font-size:13px;font-weight:700;color:#E8E8F0;min-width:18px;text-align:center";sv2.textContent=String(plannedWorkCount(ex)||ex.sets||3);
       var sp2=document.createElement("button");sp2.className="sbtn";sp2.textContent="+";
       sm2.onclick=function(){ex.sets=Math.max(1,(ex.sets||3)-1);sv2.textContent=String(ex.sets);};
       sp2.onclick=function(){ex.sets=Math.min(10,(ex.sets||3)+1);sv2.textContent=String(ex.sets);};
-      sw2.appendChild(sl2);sw2.appendChild(sm2);sw2.appendChild(sv2);sw2.appendChild(sp2);
+      sw2.appendChild(sl2);if(!plannedWorkCount(ex))sw2.appendChild(sm2);sw2.appendChild(sv2);if(!plannedWorkCount(ex))sw2.appendChild(sp2);
       var rw2=document.createElement("div");rw2.style.cssText="display:flex;align-items:center;gap:3px";
       if(ex.type==="tempo"){
         var rl2=document.createElement("span");rl2.style.cssText="font-size:9px;color:#555";rl2.textContent="Tempo:";
@@ -4362,8 +4404,7 @@ function saveCat(){
   var name=document.getElementById("cat-name-inp").value.trim();if(!name){alert("Coloque um nome.");return;}
   var invalidPlan=catExList.find(function(ex){
     var plan=ex.seriesPlan;
-    return plan&&(seriesPlanCount(plan.adjustment,-1)<0||
-      (plan.mode==="SA"&&seriesPlanCount(plan.warmup,-1)<1));
+    return plan?.mode==="SA"&&(seriesPlanCount(plan.adjustment,-1)<0||seriesPlanCount(plan.warmup,-1)<1);
   });
   if(invalidPlan){alert("Revise as quantidades de preparação de "+invalidPlan.name+".");return;}
   var invalid=catExList.find(function(ex){
