@@ -2028,7 +2028,10 @@ function mkExCard(ex,ac,exIdx){
   var bt=document.createElement("button");bt.className="xbtn";bt.style.marginLeft="4px";bt.textContent="T";
   (function(e,a){bm.onclick=function(){rmSet(e,a);};bp.onclick=function(){addSet(e,a);};})(ex,ac);
   bt.setAttribute("aria-label","Iniciar descanso de "+ex.name);
-  bt.onclick=function(){startTimer(exerciseRest(ex.id)||90,true);};
+  bt.onclick=function(){
+    var active=(sessData[ex.id]||[]).find(function(set){return !set.done&&setKind(set)!=="skipped";});
+    if(active)startTimer(restForSet(active)||restByKind[setKind(active)],true);
+  };
   cd.appendChild(bm);cd.appendChild(bl);cd.appendChild(bp);cd.appendChild(bt);
   hdr.appendChild(nd);hdr.appendChild(cd);card.appendChild(hdr);
   var ch=document.createElement("div");
@@ -2215,11 +2218,6 @@ function updSessionProgress(){
 
 var exerciseRestOptions=[0,20,30,45,60,90,120,150,180,240,300];
 
-function exerciseRest(id){
-  var seconds=Object.hasOwn(restByExercise,id)?restByExercise[id]:90;
-  return exerciseRestOptions.includes(seconds)?seconds:90;
-}
-
 function guidedSet(){
   for(var ex of sessExercises||[]){
     var sets=sessData[ex.id]||[];
@@ -2229,9 +2227,15 @@ function guidedSet(){
   return null;
 }
 
-var setKindLabels={work:"Trabalho",warmup:"Aquecimento",skipped:"Pulada"};
+var setKindLabels={warmup:"Aquecimento",adjustment:"Ajuste",work:"Trabalho",skipped:"Pulada"};
+var restByKind={warmup:30,adjustment:60,work:120,skipped:0};
 
-function setKind(set){return set.kind==="warmup"||set.kind==="skipped"?set.kind:"work";}
+function setKind(set){return Object.hasOwn(setKindLabels,set.kind)?set.kind:"work";}
+
+function restForSet(set){
+  if(setKind(set)==="skipped")return 0;
+  return exerciseRestOptions.includes(set.restOverride)?set.restOverride:restByKind[setKind(set)];
+}
 
 function kindControl(set,label,onChange){
   var wrap=document.createElement("div");
@@ -2253,6 +2257,7 @@ function kindControl(set,label,onChange){
 
 function changeSessionKind(set,kind){
   set.kind=kind;
+  delete set.restOverride;
   if(kind==="skipped")set.done=false;
   showWorkout();saveDraft();
 }
@@ -2326,7 +2331,7 @@ function progressSets(log,id){
 function qualifiesForProgression(ex,log,template){
   if(ex.type&&ex.type!=="carga")return false;
   var range=repRange(ex);
-  var sets=log.sets[ex.id].filter(function(set){return setKind(set)!=="warmup";});
+  var sets=log.sets[ex.id].filter(function(set){return !["warmup","adjustment"].includes(setKind(set));});
   return range.min<range.max&&sets.length>=(Number(template.sets)||3)&&sets.every(function(set){
     return workSet(set)&&!set.blocks&&Number(set.reps)>=range.max&&Number(set.weight)===Number(sets[0].weight);
   });
@@ -2640,11 +2645,10 @@ function renderGuidedSet(){
     option.textContent=seconds?seconds+" s":"Manual";
     rest.appendChild(option);
   });
-  rest.value=String(exerciseRest(ex.id));
+  rest.value=String(restForSet(current.set));
   rest.onchange=function(){
-    restByExercise[ex.id]=Number(rest.value);
-    sls("forge_exercise_rest",restByExercise);
-    fsScheduleSave();
+    current.set.restOverride=Number(rest.value);
+    saveDraft();
   };
   restLabel.appendChild(rest);
   actions.append(done,restLabel);
@@ -2681,7 +2685,7 @@ function toggleWorkoutSet(ex,index,button,weight,reps){
   if(row)row.style.background=set.done?"rgba(0,214,143,0.05)":"";
   updDots(ex.id);
   updSessionProgress();
-  var seconds=exerciseRest(ex.id);
+  var seconds=restForSet(set);
   if(set.done&&guidedSet()&&seconds)startTimer(seconds,true);
   else stopTimer();
   saveDraft();
